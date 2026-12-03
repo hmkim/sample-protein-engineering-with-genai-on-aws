@@ -29,7 +29,7 @@ GATEWAY_URL = os.environ.get("GATEWAY_URL")
 # available Claude inference profiles in the Region with:
 #   aws bedrock list-inference-profiles --region $AWS_REGION \
 #     --query "inferenceProfileSummaries[?contains(inferenceProfileId,'sonnet')].inferenceProfileId"
-MODEL_ID = os.environ.get("MODEL_ID", "global.anthropic.claude-sonnet-4-5-20250514-v1:0")
+MODEL_ID = os.environ.get("MODEL_ID", "global.anthropic.claude-sonnet-4-6")
 
 # AgentCore Gateway signs requests for the bedrock-agentcore service.
 GATEWAY_SERVICE = "bedrock-agentcore"

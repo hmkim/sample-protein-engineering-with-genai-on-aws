@@ -33,12 +33,17 @@ process Boltz2Predict {
     """
     set -euxo pipefail
 
-    # Build a writable Boltz cache: link the checkpoints and extract the CCD
-    # molecule library (mols.tar) next to them. Boltz looks for <cache>/mols.
+    # Build a writable Boltz cache from the staged model so Boltz never reaches
+    # the internet (HealthOmics tasks have no egress). Boltz decides whether to
+    # download the CCD from whether <cache>/mols.tar EXISTS (the file), and
+    # whether to extract it from whether <cache>/mols EXISTS (the directory), so
+    # provide BOTH: link the tar in to satisfy the download check, and extract it
+    # to satisfy the extract check. Also link the checkpoints.
     mkdir -p boltz_cache
     for f in ${boltz_parameters}/*.ckpt; do
         ln -s "\$(readlink -f "\$f")" boltz_cache/
     done
+    ln -s "\$(readlink -f ${boltz_parameters}/mols.tar)" boltz_cache/mols.tar
     /usr/bin/tar -xf ${boltz_parameters}/mols.tar -C boltz_cache
 
     mkdir -p output

@@ -30,7 +30,7 @@ Parameters:
 - `boltz_parameters` (optional, defaults to the patched `nextflow.config` value): S3 prefix with `boltz2_conf.ckpt`, `boltz2_aff.ckpt` and `mols.tar`.
 - `use_msa_server` (optional, default `false`): pass `--use_msa_server` to Boltz. This sends sequences to the public ColabFold MSA server and needs outbound internet access, which HealthOmics tasks do not have by default. Inputs must also omit the `msa` field for the server to be used.
 
-Each task publishes to `<outputUri>/<runId>/out/<yaml basename>/`:
+Each task publishes to `<outputUri>/<runId>/pubdir/<yaml basename>/`:
 
 - `<name>_model_0.cif`: predicted complex structure (mmCIF)
 - `confidence_<name>_model_0.json`: `confidence_score`, `ptm`, `iptm`, `complex_plddt` and per-chain values
