@@ -11,9 +11,17 @@ advanced CustomerProvided path that requires GPU Batch resources.
 
 ## Status
 
-The original GPU-path agent was validated end to end in a live AWS account. The
-CPU-path `generate_candidates` tool and its updated gateway schema require a
-fresh validation run before an event.
+The five Lambda functions and Gateway targets were deployed in a live AWS
+account, and the MCP handshake listed all eight tools. The default
+`generate_candidates_start`/`status` tools produced two ProGen2 candidates on
+CPU Batch, and `screen_by_plm` ranked them through the live CPU endpoints. The
+current `agent.py` also connected to the Gateway and answered through Claude
+Sonnet while selecting the CPU path and stating the scientific caveats.
+
+The AgentCore runtime deployment and HTTP invoke flow were validated in the
+original GPU-path revision. This CPU-first revision tested the current
+entrypoint directly against the same live Gateway and Bedrock model; it did not
+publish a new runtime version.
 
 ## Layout
 

@@ -9,8 +9,8 @@ Tool:
 ipSAE needs the PAE arrays and the structures parsed with a structure library,
 which is heavy for a Lambda, so this tool does not compute ipSAE itself.
 
-SCAFFOLD: the results layout and the confidence JSON key have not been run end
-to end. Validate before an event.
+The GPU-path result layout was validated end to end. This revision also checks
+that a cached Lab 4 table belongs to the requested HealthOmics run.
 """
 
 import csv
@@ -30,9 +30,6 @@ def _iptm_from_results(run_id):
     """Read ipTM per candidate from the Lab 3 confidence JSON files."""
     prefix = f"{common.LAB3_RESULTS_PREFIX}/{run_id}/"
     keys = common.s3_list_keys(prefix)
-    if not keys:
-        # Fall back to the whole results tree when the run id is not in the path.
-        keys = common.s3_list_keys(common.LAB3_RESULTS_PREFIX + "/")
     rows = []
     for key in keys:
         name = key.rsplit("/", 1)[-1]
@@ -53,11 +50,14 @@ def score_interaction(event):
         raise ValueError("run_id must be a non-empty string")
 
     if common.s3_object_exists(common.LAB4_RANKED_KEY):
-        return common.ok({
-            "source": "lab4_ranked_candidates",
-            "ranked_key": common.LAB4_RANKED_KEY,
-            "candidates": _read_ranked_csv(),
-        })
+        ranked = [row for row in _read_ranked_csv() if row.get("run_id") == run_id]
+        if ranked:
+            return common.ok({
+                "source": "lab4_ranked_candidates",
+                "ranked_key": common.LAB4_RANKED_KEY,
+                "run_id": run_id,
+                "candidates": ranked,
+            })
 
     rows = _iptm_from_results(run_id)
     if not rows:
