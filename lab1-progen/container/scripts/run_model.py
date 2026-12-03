@@ -52,7 +52,7 @@ def _load_model(model_id):
         trust_remote_code=True,
         local_files_only=True,
     )
-    tokenizer = Tokenizer.from_pretrained(local_path)
+    tokenizer = Tokenizer.from_file(os.path.join(local_path, "tokenizer.json"))
     tokenizer.no_padding()
     return model, tokenizer
 
