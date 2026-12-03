@@ -197,7 +197,7 @@ response = batch.register_job_definition(
         "image": ECR_IMAGE_URI,
         "resourceRequirements": [
             {"type": "VCPU", "value": "2"},
-            {"type": "MEMORY", "value": "8192"},
+            {"type": "MEMORY", "value": "6144"},
         ],
         "command": [
             "Ref::hfModelId",
@@ -269,7 +269,7 @@ DEPLOY_CELLS = [
        "The queue connects submitted jobs to the CPU compute environment."),
     code(QUEUE_CODE),
     md("## Step 7: Register the job definition\n\n"
-       "The job definition requests two vCPUs and 8 GiB of memory. Its placeholders "
+       "The job definition requests two vCPUs and 6 GiB of memory. Its placeholders "
        "are filled by the inference notebook."),
     code(JOB_DEF_CODE),
     md("## Step 8: Check the ECR image\n\n"
