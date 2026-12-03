@@ -45,7 +45,7 @@ use when they test candidate-target interaction hypotheses.
 
 The pinned image built successfully in remote CodeBuild on 2026-12-03. Five
 parallel CPU Batch jobs ran on the standard C-family compute environment and
-wrote ten 100-residue FASTA records. The job definition used two vCPUs and
+wrote ten 99-residue FASTA records. The job definition used two vCPUs and
 6,144 MiB per job. `data/precomputed/lab1-progen/provenance.json` records the
 model revision, image digests, parameters, and output checksums used for the
 event fallback.

@@ -16,7 +16,7 @@
           },
           "max_length": {
             "type": "integer",
-            "description": "Total generated sequence length including the prefix (50 to 300; default 100)."
+            "description": "ProGen token limit including its N-terminal control token (50 to 300; default 100). The amino-acid FASTA is typically one residue shorter."
           }
         },
         "required": ["num_candidates"]

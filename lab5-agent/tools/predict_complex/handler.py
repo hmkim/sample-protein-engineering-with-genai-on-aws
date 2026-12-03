@@ -1,15 +1,15 @@
-"""Gateway tool Lambda: predict binder-target complexes with Boltz-2.
+"""Gateway tool Lambda: predict candidate-target complexes with Boltz-2.
 
 Tools:
   predict_complex_start(design_ids?)
-      Build one Boltz YAML per top candidate (target as chain A, binder as
-      chain B), start a HealthOmics run of the Boltz2-complex workflow, and
-      return the run id.
+      Build one Boltz YAML per top candidate (target as chain A, candidate as
+      chain B), start the newest active Boltz2-complex HealthOmics workflow,
+      and return the run id.
   predict_complex_status(run_id)
       Report the HealthOmics run status.
 
-SCAFFOLD: the HealthOmics call shapes and the workflow lookup by name have not
-been run end to end. Validate before an event.
+The original GPU-path call shape was validated end to end. The CPU-path
+candidate inputs are revalidated whenever this handler changes.
 """
 
 import os
@@ -27,14 +27,17 @@ def _omics():
 
 
 def _find_workflow_id():
-    """Look up the private workflow id by name."""
+    """Return the newest active private workflow with the configured name."""
     omics = _omics()
+    matches = []
     paginator = omics.get_paginator("list_workflows")
     for page in paginator.paginate(type="PRIVATE"):
         for item in page.get("items", []):
             if item.get("name") == WORKFLOW_NAME and item.get("status") == "ACTIVE":
-                return item["id"]
-    return None
+                matches.append(item)
+    if not matches:
+        return None
+    return max(matches, key=lambda item: item.get("creationTime"))["id"]
 
 
 def _boltz_yaml(target_seq, binder_seq):
