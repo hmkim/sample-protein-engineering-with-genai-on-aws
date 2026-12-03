@@ -1,4 +1,0 @@
-# Job helpers layered on top of the RFdiffusion environment (Python 3.9).
-biopython==1.83
-numpy<2.0
-awscli>=1.33,<2
