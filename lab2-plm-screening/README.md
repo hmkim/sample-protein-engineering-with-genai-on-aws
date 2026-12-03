@@ -59,10 +59,12 @@ Writes:
 
 ## Validation status
 
-The GPU endpoint path and real ESM-2/SaProt embeddings were executed end to end
-in a live AWS account during the binder-design redesign. The new CPU endpoint
-mode and ProGen2 source branch require a fresh timed run before publishing this
-revision. Static notebook and Python checks have passed.
+Both GPU and CPU endpoint modes have been executed in a live AWS account. On
+2026-12-03, ESM-2 and SaProt each deployed on `ml.m5.2xlarge`, returned
+1,280-dimensional embeddings, and answered a smoke request in 1.534 seconds and
+1.057 seconds respectively. The ProGen2 source branch screened ten candidates,
+used ESM-2-only ranking because no backbones were present, and wrote five top
+candidates plus `scores.csv` for Lab 3.
 
 Sources:
 
