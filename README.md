@@ -75,9 +75,11 @@ quota, so use the ProGen2 CPU path there.
 ## Validation status
 
 The RFdiffusion, PLM, HealthOmics, ipSAE, and AgentCore GPU-path implementation
-has been executed end to end in a live AWS account. The new ProGen2 CPU path and
-CPU SageMaker endpoint mode are being revalidated before the Workshop Studio
-build is published.
+has been executed end to end in a live AWS account. The pinned ProGen2 image and
+CPU Batch path were also executed end to end: five jobs produced ten candidate
+sequences, and their checksummed fallback files are under
+`data/precomputed/lab1-progen/`. The CPU SageMaker endpoint mode is validated
+separately before the Workshop Studio revision is published.
 
 ## Model and tool sources
 

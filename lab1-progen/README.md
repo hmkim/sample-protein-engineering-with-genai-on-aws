@@ -43,8 +43,9 @@ use when they test candidate-target interaction hypotheses.
 
 ## Validation status
 
-The code, shell, JSON, and notebook cells pass static checks. A release is not
-ready until the pinned image builds remotely and a CPU Batch job writes a valid
-FASTA file containing only standard amino-acid letters. The checked-in fallback
-files must come from that same validated image; `provenance.json` records the
-run parameters, model revision, image digest, and generation date.
+The pinned image built successfully in remote CodeBuild on 2026-12-03. Five
+parallel CPU Batch jobs ran on the standard C-family compute environment and
+wrote ten 100-residue FASTA records. The job definition used two vCPUs and
+6,144 MiB per job. `data/precomputed/lab1-progen/provenance.json` records the
+model revision, image digests, parameters, and output checksums used for the
+event fallback.
