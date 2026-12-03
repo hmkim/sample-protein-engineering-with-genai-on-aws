@@ -14,7 +14,7 @@ used here.
 | Path | Purpose |
 | --- | --- |
 | `container/Dockerfile` | CUDA 12.9 Amazon Linux 2023 image with `boltz[cuda]==2.2.1` in `/opt/venv` |
-| `container/build.sh` | Creates the `boltz2` ECR repository, sets the HealthOmics pull policy, builds the image with the host's default Docker settings, and pushes it. Region comes from `AWS_REGION` or `aws configure get region` |
+| `container/build.sh` | Creates the `boltz2` ECR repository, sets the HealthOmics pull policy, uses the SageMaker Docker proxy settings when detected, builds the image, and pushes it. Region comes from `AWS_REGION` or `aws configure get region` |
 | `container/omics-ecr-repo-policy.json` | ECR repository policy that lets `omics.amazonaws.com` pull the image |
 | `definition/main.nf` | Nextflow DSL2 workflow: one `Boltz2Predict` task per `*.yaml` under `input_dir` |
 | `definition/nextflow.config` | Parameter defaults and container mapping. `ModelS3Location` and `ECRImageURI` are placeholders the notebook replaces in a working copy |

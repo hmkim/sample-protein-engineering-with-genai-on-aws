@@ -30,8 +30,13 @@ aws ecr set-repository-policy \
     --no-cli-pager
 
 echo "Building Docker image..."
-# Do not pass --network; Workshop Studio rejects explicit Docker network input.
-docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+if [[ "${DOCKER_HOST:-}" == "unix:///docker/proxy.sock" ]]; then
+    # SageMaker Studio supports Docker API 1.41 and requires this build network.
+    DOCKER_API_VERSION="${DOCKER_API_VERSION:-1.41}" DOCKER_BUILDKIT=0 \
+        docker build --network sagemaker -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+else
+    docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+fi
 
 echo "Tagging image for ECR: ${ECR_URI}"
 docker tag "${IMAGE_NAME}:${IMAGE_TAG}" "${ECR_URI}"
