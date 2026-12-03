@@ -1,0 +1,108 @@
+{
+  "design_binders": [
+    {
+      "name": "design_binders_start",
+      "description": "Start binder design against the prepared target. Submits one AWS Batch job per design (RFdiffusion backbone then ProteinMPNN sequences) and returns the Batch job ids and the S3 output prefix. This is long running: call design_binders_status to track it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "num_designs": {
+            "type": "integer",
+            "description": "How many binder backbones to design (1 to 20). One Batch job per design."
+          },
+          "seqs_per_design": {
+            "type": "integer",
+            "description": "How many sequences ProteinMPNN designs per backbone (1 to 8)."
+          },
+          "hotspots": {
+            "type": "string",
+            "description": "Target hotspot residues as comma-separated chain+residue tokens, for example A56,A115,A123. Optional; a default set is used when omitted."
+          }
+        },
+        "required": ["num_designs", "seqs_per_design"]
+      }
+    },
+    {
+      "name": "design_binders_status",
+      "description": "Report the status of the binder-design Batch jobs. When every job has SUCCEEDED, returns the S3 keys of the designed FASTA files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "The Batch job ids returned by design_binders_start."
+          }
+        },
+        "required": ["job_ids"]
+      }
+    }
+  ],
+  "screen_by_plm": [
+    {
+      "name": "screen_by_plm",
+      "description": "Screen the designed sequences with the ESM-2 and SaProt protein language models on SageMaker endpoints, rank them, write the top candidates to S3, and return the ranked top list. Runs synchronously. If a reference sequence is given, candidates are ranked by how close their embeddings are to it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "top_n": {
+            "type": "integer",
+            "description": "How many top candidates to keep for complex prediction (1 to 50)."
+          },
+          "reference_sequence": {
+            "type": "string",
+            "description": "Optional amino acid sequence of a known binder to rank designs against."
+          }
+        },
+        "required": ["top_n"]
+      }
+    }
+  ],
+  "predict_complex": [
+    {
+      "name": "predict_complex_start",
+      "description": "Predict the binder-target complexes for the Lab 2 top candidates with Boltz-2 as an AWS HealthOmics run. Returns the run id. This is long running: call predict_complex_status to track it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "design_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Optional subset of candidate design ids to predict. Omit to predict all top candidates."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "predict_complex_status",
+      "description": "Report the status of a Boltz-2 complex-prediction HealthOmics run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "The HealthOmics run id returned by predict_complex_start."
+          }
+        },
+        "required": ["run_id"]
+      }
+    }
+  ],
+  "score_interaction": [
+    {
+      "name": "score_interaction",
+      "description": "Score and rank the predicted complexes. Returns the Lab 4 ranked table if it exists; otherwise ranks the candidates by ipTM read from the Lab 3 confidence files and reports that ipSAE needs the Lab 4 notebook.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "The HealthOmics run id whose results to score."
+          }
+        },
+        "required": ["run_id"]
+      }
+    }
+  ]
+}

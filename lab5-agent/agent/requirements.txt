@@ -1,0 +1,11 @@
+# Extra dependencies the Lab 5 agent needs on top of the AgentCore Python
+# Strands template. Add these to the generated project's pyproject.toml
+# (or install them into its environment) before deploying agent.py.
+#
+# The agentcore CLI manages the exact pins for the template; these are the
+# packages the entrypoint imports. mcp and httpx ship with strands-agents.
+strands-agents>=1.62.0,<2.0.0
+strands-agents-tools
+bedrock-agentcore>=1.18.1,<2.0.0
+botocore[crt]
+httpx>=0.28.1,<1.0.0

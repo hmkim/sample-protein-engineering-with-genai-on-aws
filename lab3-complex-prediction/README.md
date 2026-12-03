@@ -1,0 +1,62 @@
+# Lab 3: Binder-target complex prediction with Boltz-2 on AWS HealthOmics
+
+Replaces the former `boltz/` sample. Boltz-2 (MIT licensed) predicts the
+structure of each target-binder complex. It runs as an AWS HealthOmics private
+Nextflow workflow with one GPU task per candidate. The notebook
+`lab3-boltz-on-healthomics.ipynb` at the repository root drives the lab.
+
+For protein-protein complexes the usable outputs are the complex structure,
+ipTM (interface predicted TM-score) and the PAE matrix (predicted aligned error).
+The Boltz-2 affinity module applies to small-molecule ligands only and is not
+used here.
+
+## Layout
+
+| Path | Purpose |
+| --- | --- |
+| `container/Dockerfile` | CUDA 12.9 Amazon Linux 2023 image with `boltz[cuda]==2.2.1` in `/opt/venv` |
+| `container/build.sh` | Creates the `boltz2` ECR repository, sets the HealthOmics pull policy, builds with `docker build --network sagemaker` and pushes. Region comes from `AWS_REGION` or `aws configure get region` |
+| `container/omics-ecr-repo-policy.json` | ECR repository policy that lets `omics.amazonaws.com` pull the image |
+| `definition/main.nf` | Nextflow DSL2 workflow: one `Boltz2Predict` task per `*.yaml` under `input_dir` |
+| `definition/nextflow.config` | Parameter defaults and container mapping. `ModelS3Location` and `ECRImageURI` are placeholders the notebook replaces in a working copy |
+| `definition/config.yaml` | Workflow metadata: engine, parameter template, 1200 GiB static storage, GPU accelerators |
+| `input/example.yaml` | Example Boltz-2 input with two protein chains in single-sequence mode |
+
+## Workflow contract
+
+Parameters:
+
+- `input_dir` (required): S3 prefix with one Boltz YAML per candidate. Chain A is the target, chain B the binder.
+- `boltz_parameters` (optional, defaults to the patched `nextflow.config` value): S3 prefix with `boltz2_conf.ckpt`, `boltz2_aff.ckpt` and `mols.tar`.
+- `use_msa_server` (optional, default `false`): pass `--use_msa_server` to Boltz. This sends sequences to the public ColabFold MSA server and needs outbound internet access, which HealthOmics tasks do not have by default. Inputs must also omit the `msa` field for the server to be used.
+
+Each task publishes to `<outputUri>/<runId>/out/<yaml basename>/`:
+
+- `<name>_model_0.cif`: predicted complex structure (mmCIF)
+- `confidence_<name>_model_0.json`: `confidence_score`, `ptm`, `iptm`, `complex_plddt` and per-chain values
+- `pae_<name>_model_0.npz`: full PAE matrix (`--write_full_pae`)
+- `plddt_<name>_model_0.npz`: per-token pLDDT
+
+Task resources: 4 vCPU, 16 GiB memory, one GPU from the `nvidia-l4-a10g`
+accelerator bundle (G5 or G6, whichever has capacity). Change it to `nvidia-l40s`
+(G6e) for faster predictions.
+
+## Model weights
+
+```bash
+huggingface-cli download boltz-community/boltz-2 --local-dir ~/sample-protein-engineering-with-genai-on-aws/data/lab3-complex/model
+```
+
+The notebook syncs this folder to `s3://workshop-data-<account-id>/lab3-complex/model/`.
+The task links the checkpoints into a writable cache directory and extracts
+`mols.tar` (the CCD molecule library) there before running `boltz predict`.
+
+## Status
+
+NOT YET BUILT OR RUN ON GPU. Validate before an event:
+
+- `boltz predict` flags for 2.2.1 (`--cache`, `--out_dir`, `--write_full_pae`, `--use_msa_server`)
+- single-sequence behaviour of `msa: empty` for both chains
+- the `nvidia-l4-a10g` accelerator bundle with the 4 vCPU / 16 GiB request
+- `Channel.fromPath("<s3 prefix>/*.yaml")` and a directory-valued `boltz_parameters` input on HealthOmics
+- output file names when design IDs contain upper-case letters

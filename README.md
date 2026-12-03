@@ -1,27 +1,75 @@
-# protein-engineering-with-genai-on-aws
+# Protein binder design at scale on AWS
 
-These notebooks demonstrate how to deploy and run generative AI models to scale protein engineering on AWS. We will demonstrate how to generate novel protein sequences using models such as Progen2, and then validate the functional and structural properties of the generated sequences using models like Amplify and ESMFold. You will learn several practical approaches to AI model deployment and explore their advantages.
+Sample code for a hands-on workshop that designs protein binders against a
+target and runs each stage of the pipeline on the AWS service that fits it.
+Each lab writes its results to Amazon S3 and the next lab reads them.
+
+| Lab | Service | What it does | Models and tools |
+|---|---|---|---|
+| 1 | AWS Batch | Design binder backbones and sequences as parallel GPU jobs | RFdiffusion, ProteinMPNN |
+| 2 | Amazon SageMaker AI | Screen the designs with protein language models served as endpoints | ESM-2, SaProt |
+| 3 | AWS HealthOmics | Predict the binder-target complex as a private GPU workflow | Boltz-2 (Nextflow) |
+| 4 | Notebook | Score the binder-target interaction | ipSAE |
+| 5 | Amazon Bedrock AgentCore | Run the whole pipeline from a plain-language request | Strands Agents, Amazon Bedrock |
+
+All models are open source with permissive licenses (BSD, MIT). See each lab
+folder's README for details and the per-lab notes on what has been validated.
+
+## Layout
+
+```
+lab1-binder-design-deployment.ipynb   Lab 1: Batch compute environment, queue, job definition
+lab1-binder-design-inference.ipynb    Lab 1: submit design jobs, collect FASTA + backbones
+lab1-binder-design/                   container (RFdiffusion + ProteinMPNN) and input notes
+lab2-plm-screening-deployment.ipynb   Lab 2: deploy ESM-2 and SaProt endpoints
+lab2-plm-screening-inference.ipynb    Lab 2: embed, rank, keep top candidates
+lab2-plm-screening/                   inference scripts for both endpoints
+lab3-boltz-on-healthomics.ipynb       Lab 3: Boltz-2 private workflow and runs
+lab3-complex-prediction/              container and Nextflow definition
+lab4-ipsae-scoring.ipynb              Lab 4: ipSAE scoring and ranking
+lab4-interaction-scoring/             notes
+lab5-agentcore-agent.ipynb            Lab 5: gateway tools and agent deployment
+lab5-agent/                           tool Lambdas, Strands agent, setup script
+utils/                                shared helpers (IAM role lookup, PDB utilities)
+```
 
 ## Prerequisites
 
-- Amazon SageMaker Studio Code Editor environment. 
-
-## Setup Instructions
-
-1. These notebooks were designed to run with Amazon SageMaker Studio. To use Studio, you will need to setup a SageMaker Domain. For instructions on how to onboard to a Sagemaker domain, refer to this [link](https://docs.aws.amazon.com/sagemaker/latest/dg/gs-studio-onboard.html).
-2. Make sure your SageMaker execution role has the following managed policies:
+The notebooks are written for Amazon SageMaker Studio Code Editor with the
+`Base (Python 3.12.9)` kernel and Docker available. The SageMaker execution
+role needs these managed policies plus read and write access to the workshop
+S3 bucket (`workshop-data-<account-id>`):
 
 ```
-- arn:aws:iam::aws:policy/AWSBatchFullAccess
-- arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryFullAccess
-- arn:aws:iam::aws:policy/AmazonOmicsFullAccess
+arn:aws:iam::aws:policy/AWSBatchFullAccess
+arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryFullAccess
+arn:aws:iam::aws:policy/AmazonOmicsFullAccess
 ```
 
-3. The SageMaker execution role will also need read and write access to the S3 buckets where data will be stored.
+Lab 5 also needs the Lambda, AgentCore and CDK deployment permissions
+described in `lab5-agent/README.md`, and the IAM roles the workshop's
+CloudFormation templates create (`BatchServiceRole`, `BatchJobRole`,
+`OmicsWorkflowRole`, `AgentToolsLambdaRole`, `AgentCoreGatewayRole`).
 
-## Usage Instructions
+## Running the labs
 
-1. On SageMaker Studio, open the Code Editor environment.
-2. Clone this repository or manually import all files from this project into your workspace.
-3. The notebooks files need to be executed in the following sequence given some dependencies betweeb labs: [lab1-progen-on-batch-deployment](lab1-progen-on-batch-deployment.ipynb), [lab1-progen-on-batch-inference](lab1-progen-on-batch-inference.ipynb), [lab2-amplify-on-sagemaker-deployment](lab2-amplify-on-sagemaker-deployment.ipynb), [lab2-amplify-on-sagemaker-inference](lab2-amplify-on-sagemaker-inference.ipynb), [lab3-esmfold-on-healthomics-inference](lab3-esmfold-on-healthomics-inference.ipynb).
-4. Follow the instructions on each notebook to run the cells. Some of the notebooks will have a Setup section in the beginning with additional installation instructions.
+Run the notebooks in order. Each lab depends on the S3 outputs of the one
+before it:
+
+1. `lab1-binder-design-deployment.ipynb`, then `lab1-binder-design-inference.ipynb`
+2. `lab2-plm-screening-deployment.ipynb`, then `lab2-plm-screening-inference.ipynb`
+3. `lab3-boltz-on-healthomics.ipynb`
+4. `lab4-ipsae-scoring.ipynb`
+5. `lab5-agentcore-agent.ipynb`, then the terminal steps in `lab5-agent/README.md`
+
+## Validation status
+
+This branch is a redesign in progress. The notebooks, containers and agent
+code have been checked for syntax and for consistency of the S3 data contract
+between labs, but they have not yet been executed end to end on GPU against a
+live AWS account. Each lab README lists what remains to be validated before
+running an event.
+
+## License
+
+MIT-0. See `LICENSE`.

@@ -160,3 +160,11 @@ cython_debug/
 #  and can be added to the global gitignore or merged into this file.  For a more nuclear
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
+
+# Workshop run-time data (model weights, run outputs) stays local
+data/lab1-binder-design/
+data/lab2-plm-screening/
+data/lab3-complex/
+data/lab4-scoring/
+data/lab5-agent/
+IPSAE/

@@ -1,0 +1,15 @@
+# Example Boltz-2 input: one target-binder complex.
+# Chain A = target protein, chain B = designed binder.
+# The target here is human ubiquitin, used only as a small public example.
+# msa: empty runs single-sequence mode (no MSA). Remove the msa lines and set the
+# workflow parameter use_msa_server=true to use the external ColabFold MSA server.
+version: 1
+sequences:
+  - protein:
+      id: A
+      sequence: MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG
+      msa: empty
+  - protein:
+      id: B
+      sequence: SPEELLKRAEELIKRAKELGDPELAKKALELAKRAEEG
+      msa: empty

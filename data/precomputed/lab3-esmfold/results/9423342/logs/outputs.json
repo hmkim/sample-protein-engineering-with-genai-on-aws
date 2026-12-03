@@ -1,8 +1,0 @@
-{
-  "ESMFoldFlow.fasta": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/fasta/input.fasta",
-  "ESMFoldFlow.metrics": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/metrics/metrics.json",
-  "ESMFoldFlow.outputs": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/outputs/outputs.pt",
-  "ESMFoldFlow.pae": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/pae/pae.png",
-  "ESMFoldFlow.pdb": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/pdb/prediction.pdb",
-  "ESMFoldFlow.seq_info": "s3://workshop-data-577821997243/lab3-esmfold/results/9423342/out/seq_info/tmpkpiq69di"
-}
