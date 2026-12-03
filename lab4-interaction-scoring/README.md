@@ -1,7 +1,7 @@
 # Lab 4: Interaction scoring with ipSAE
 
-Scores each predicted binder-target complex from Lab 3 and ranks the
-candidates. The notebook `lab4-ipsae-scoring.ipynb` at the repository root
+Scores each predicted candidate-target complex from Lab 3 and ranks the
+interaction hypotheses. The notebook `lab4-ipsae-scoring.ipynb` at the repository root
 drives this lab.
 
 ## What it does
@@ -11,7 +11,7 @@ For every candidate complex produced in Lab 3 it:
 1. Reads the predicted structure (`<design_id>_model_0.cif`) and the predicted
    aligned error array (`pae_<design_id>_model_0.npz`).
 2. Runs `ipsae.py` with a PAE cutoff of 10 and a distance cutoff of 10 to
-   compute ipSAE for the target-binder chain pair.
+   compute ipSAE for the target-candidate chain pair.
 3. Reads ipTM from the Lab 3 confidence JSON
    (`confidence_<design_id>_model_0.json`, `iptm` key).
 4. Ranks the candidates by ipSAE then ipTM and writes the ranked list.
@@ -34,7 +34,7 @@ ipSAE version 4 accepts Boltz structures: the PAE `.npz` file paired with the
 `<structure_stem>_<pae>_<dist>.txt` next to the structure, a per-residue file
 `*_byres.txt`, and a PyMOL script `*.pml`. The summary lists one row per
 chain-pair direction plus a `max` row; the notebook reads the `max` row ipSAE
-for chains A (target) and B (binder).
+for chains A (target) and B (candidate).
 
 ## S3 data contract
 
@@ -65,6 +65,9 @@ ipTM above 0.7 as rough encouraging signals, not pass/fail thresholds.
 
 ## Status
 
-NOT YET RUN END TO END. Starting point for the 2026-12 redesign. The ipSAE
-Boltz-2 input handling, the exact summary file names, and the chosen cutoffs
-must be confirmed against real Lab 3 output before the lab is used.
+The GPU and default CPU paths have been run against real Boltz-2 output. In the
+default-path validation, the notebook selected one explicit HealthOmics run,
+scored its three ProGen2 candidates, and wrote the run-scoped CSV. All three
+ipSAE values were 0.0 and ipTM ranged from 0.104 to 0.220. These low values are
+an expected result for target-blind candidates and show why the scores must be
+used as prioritization signals rather than binding claims.

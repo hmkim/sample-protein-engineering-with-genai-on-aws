@@ -1,7 +1,6 @@
-# Lab 3: Binder-target complex prediction with Boltz-2 on AWS HealthOmics
+# Lab 3: Candidate-target complex prediction with Boltz-2 on AWS HealthOmics
 
-Replaces the former `boltz/` sample. Boltz-2 (MIT licensed) predicts the
-structure of each target-binder complex. It runs as an AWS HealthOmics private
+Boltz-2 (MIT licensed) predicts the structure of each candidate-target complex. It runs as an AWS HealthOmics private
 Nextflow workflow with one GPU task per candidate. The notebook
 `lab3-boltz-on-healthomics.ipynb` at the repository root drives the lab.
 
@@ -26,7 +25,7 @@ used here.
 
 Parameters:
 
-- `input_dir` (required): S3 prefix with one Boltz YAML per candidate. Chain A is the target, chain B the binder.
+- `input_dir` (required): S3 prefix with one Boltz YAML per candidate. Chain A is the target, chain B the candidate.
 - `boltz_parameters` (optional, defaults to the patched `nextflow.config` value): S3 prefix with `boltz2_conf.ckpt`, `boltz2_aff.ckpt` and `mols.tar`.
 - `use_msa_server` (optional, default `false`): pass `--use_msa_server` to Boltz. This sends sequences to the public ColabFold MSA server and needs outbound internet access, which HealthOmics tasks do not have by default. Inputs must also omit the `msa` field for the server to be used.
 
@@ -53,10 +52,9 @@ The task links the checkpoints into a writable cache directory and extracts
 
 ## Status
 
-NOT YET BUILT OR RUN ON GPU. Validate before an event:
-
-- `boltz predict` flags for 2.2.1 (`--cache`, `--out_dir`, `--write_full_pae`, `--use_msa_server`)
-- single-sequence behaviour of `msa: empty` for both chains
-- the `nvidia-l4-a10g` accelerator bundle with the 4 vCPU / 16 GiB request
-- `Channel.fromPath("<s3 prefix>/*.yaml")` and a directory-valued `boltz_parameters` input on HealthOmics
-- output file names when design IDs contain upper-case letters
+Both workshop paths have been validated in live HealthOmics runs. The default
+CPU-to-managed-service path submitted three ProGen2 candidates to the newest
+active Boltz2 workflow; all three GPU tasks completed and produced the expected
+CIF, PAE, and confidence files. Their ipTM values were low (0.104 to 0.220),
+which is consistent with target-blind ProGen2 candidates and is not evidence of
+binding. The workflow runs offline with the pinned checkpoints and `mols.tar`.

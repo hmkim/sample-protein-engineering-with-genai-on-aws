@@ -80,7 +80,11 @@ CPU Batch path were also executed end to end: five jobs produced ten candidate
 sequences, and their checksummed fallback files are under
 `data/precomputed/lab1-progen/`. The CPU SageMaker path deployed both 650M
 models on `ml.m5.2xlarge`, returned 1,280-dimensional embeddings, and screened
-the ten ProGen2 candidates into the Lab 3 handoff files.
+the ten ProGen2 candidates into the Lab 3 handoff files. Three selected
+candidates then completed Boltz-2 HealthOmics tasks and run-scoped ipSAE
+scoring. The five Lambda targets exposed eight tools through the live AgentCore
+Gateway; the current agent entrypoint connected to that Gateway and Claude
+Sonnet, selected the CPU path, and stated the scientific limitations.
 
 ## Model and tool sources
 
