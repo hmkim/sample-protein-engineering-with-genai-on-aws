@@ -112,6 +112,9 @@ def predict_complex_start(event):
         },
         outputUri=f"s3://{bucket}/{common.LAB3_RESULTS_PREFIX}/",
     )
+    common.s3_write_text(
+        f"{common.LAB3_RESULTS_PREFIX}/last_run_id.txt", run["id"] + "\n"
+    )
 
     return common.ok({
         "run_id": run["id"],
