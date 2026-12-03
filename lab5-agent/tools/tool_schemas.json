@@ -94,8 +94,7 @@
           },
           "source": {
             "type": "string",
-            "enum": ["progen2", "binder_design"],
-            "description": "Candidate source. Use progen2 for the Workshop Studio CPU path."
+            "description": "Candidate source: progen2 for the Workshop Studio CPU path, or binder_design for the advanced GPU path."
           },
           "run_id": {
             "type": "string",
@@ -106,16 +105,7 @@
             "description": "Optional amino-acid reference. The configured workshop reference is used when omitted."
           }
         },
-        "required": ["top_n", "source"],
-        "allOf": [
-          {
-            "if": {
-              "properties": {"source": {"const": "progen2"}},
-              "required": ["source"]
-            },
-            "then": {"required": ["run_id"]}
-          }
-        ]
+        "required": ["top_n", "source"]
       }
     }
   ],
