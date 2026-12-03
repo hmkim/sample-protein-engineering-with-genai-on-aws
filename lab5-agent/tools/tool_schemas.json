@@ -1,0 +1,159 @@
+{
+  "generate_candidates": [
+    {
+      "name": "generate_candidates_start",
+      "description": "Generate protein-sequence candidates with ProGen2 on CPU AWS Batch. ProGen2 continues a sequence prefix and is not conditioned on the target structure or binding site. Returns Batch job ids and a run id; call generate_candidates_status to track it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "num_candidates": {
+            "type": "integer",
+            "description": "Number of protein sequences to generate (1 to 20)."
+          },
+          "seed_prefix": {
+            "type": "string",
+            "description": "Optional amino-acid prefix (4 to 64 standard residues). The default is the workshop reference prefix."
+          },
+          "max_length": {
+            "type": "integer",
+            "description": "ProGen token limit including its N-terminal control token (50 to 300; default 100). The amino-acid FASTA is typically one residue shorter."
+          }
+        },
+        "required": ["num_candidates"]
+      }
+    },
+    {
+      "name": "generate_candidates_status",
+      "description": "Report the status of ProGen2 CPU Batch jobs. When all jobs succeed, returns the generated FASTA keys.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Batch job ids returned by generate_candidates_start."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Run id returned by generate_candidates_start."
+          }
+        },
+        "required": ["job_ids", "run_id"]
+      }
+    }
+  ],
+  "design_binders": [
+    {
+      "name": "design_binders_start",
+      "description": "CustomerProvided GPU path only: design target-conditioned binder backbones with RFdiffusion and sequences with ProteinMPNN. Requires binder-design Batch GPU resources that are unavailable in standard Workshop Studio accounts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "num_designs": {
+            "type": "integer",
+            "description": "Number of binder backbones to design (1 to 20)."
+          },
+          "seqs_per_design": {
+            "type": "integer",
+            "description": "ProteinMPNN sequences per backbone (1 to 8)."
+          },
+          "hotspots": {
+            "type": "string",
+            "description": "Target hotspot residues, for example A56,A115,A123."
+          }
+        },
+        "required": ["num_designs", "seqs_per_design"]
+      }
+    },
+    {
+      "name": "design_binders_status",
+      "description": "CustomerProvided GPU path only: report target-conditioned binder-design Batch job status and return FASTA keys after completion.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Batch job ids returned by design_binders_start."
+          }
+        },
+        "required": ["job_ids"]
+      }
+    }
+  ],
+  "screen_by_plm": [
+    {
+      "name": "screen_by_plm",
+      "description": "Rank generated candidates by ESM-2 embedding similarity to a reference and call SaProt with masked structure tokens as a diagnostic. Embedding distance is not a binding-strength prediction. Writes the selected candidates to S3.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "top_n": {
+            "type": "integer",
+            "description": "Number of candidates to keep (1 to 50)."
+          },
+          "source": {
+            "type": "string",
+            "description": "Candidate source: progen2 for the Workshop Studio CPU path, or binder_design for the advanced GPU path."
+          },
+          "run_id": {
+            "type": "string",
+            "description": "Optional ProGen2 run id returned by generate_candidates_start."
+          },
+          "reference_sequence": {
+            "type": "string",
+            "description": "Optional amino-acid reference. The configured workshop reference is used when omitted."
+          }
+        },
+        "required": ["top_n", "source"]
+      }
+    }
+  ],
+  "predict_complex": [
+    {
+      "name": "predict_complex_start",
+      "description": "Predict candidate-target complexes for the selected Lab 2 sequences with Boltz-2 on AWS HealthOmics. A predicted complex or high confidence score does not prove binding.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "design_ids": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Optional subset of candidate ids. Omit to use all selected candidates."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "predict_complex_status",
+      "description": "Report the status of a Boltz-2 candidate-target complex-prediction HealthOmics run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "HealthOmics run id returned by predict_complex_start."
+          }
+        },
+        "required": ["run_id"]
+      }
+    }
+  ],
+  "score_interaction": [
+    {
+      "name": "score_interaction",
+      "description": "Rank predicted candidate-target interfaces using available ipSAE or ipTM values. These model-confidence metrics support hypothesis prioritization and do not prove binding.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "description": "HealthOmics run id whose results should be scored."
+          }
+        },
+        "required": ["run_id"]
+      }
+    }
+  ]
+}

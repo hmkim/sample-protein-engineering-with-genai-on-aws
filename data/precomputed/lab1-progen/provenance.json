@@ -1,0 +1,39 @@
+{
+  "description": "Validated fallback output for the ProGen2 CPU workshop path",
+  "generatedAt": "2026-12-03T15:39:03Z",
+  "model": {
+    "id": "hugohrban/progen2-small",
+    "revision": "43237a0b733c6629226a079266d2985c9fdce9b7",
+    "license": "BSD-3-Clause"
+  },
+  "sourceCodeCommit": "3c17c522e24e422fc6b81e704002b84c5b71ab75",
+  "container": {
+    "tag": "progen2-small-43237a0",
+    "imageDigest": "sha256:d829745ae532d664581aea44ddc1233215ee9f1074bdba596da1e7af8470bfe3",
+    "baseImageDigest": "sha256:fe40bbbcd795555beb25f4b93323ddee3a0b43b96bfd9ab1e0e396846468e4f6"
+  },
+  "awsBatch": {
+    "jobDefinitionRevision": 2,
+    "vcpusPerJob": 2,
+    "memoryMiBPerJob": 6144,
+    "jobCount": 5,
+    "candidatesPerJob": 2
+  },
+  "generation": {
+    "seedPrefix": "MEVVIVTGMSGAGK",
+    "maxLength": 100,
+    "topP": 0.9,
+    "topK": 50,
+    "temperatures": [0.2, 0.4, 0.6, 0.8],
+    "seeds": [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]
+  },
+  "sha256": {
+    "batch-000.fasta": "8224a86a67c2f913e3e966c54aec4c7ebe790c86b607c8b0e3cb9c62fabf05ef",
+    "batch-001.fasta": "a1c401fb3640c92fddc6d144d45150c84c1ea54a6de85ffaae256681a76189ce",
+    "batch-002.fasta": "e6f21efc63d4b64850ebae2eb1a98f5ff58afe8b1c5175e6ab8d0d6b74a5c703",
+    "batch-003.fasta": "501d7609a0728fecac26137f8038aab1fdfe5f1d92eccadda09986e0cdc1686f",
+    "batch-004.fasta": "199525cced88f4c008909fc5a25a0082475add677416bbe2261f6be5a9e1e5df",
+    "inference-params.json": "4e16ed70a3e37f0a25a98df46b85ac73cf5d5763ee67e25cc024b708a535bd28"
+  },
+  "scientificScope": "These sequences are instructional model outputs. They are not target-conditioned designs, experimentally validated proteins, or confirmed binders."
+}

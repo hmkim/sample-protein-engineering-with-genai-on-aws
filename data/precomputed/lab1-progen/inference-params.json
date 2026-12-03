@@ -1,0 +1,14 @@
+{
+  "inference-params": [
+    {"prompt_id": "candidate-001", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.2, "top_p": 0.9, "top_k": 50, "seed": 1000},
+    {"prompt_id": "candidate-002", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.4, "top_p": 0.9, "top_k": 50, "seed": 1001},
+    {"prompt_id": "candidate-003", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.6, "top_p": 0.9, "top_k": 50, "seed": 1002},
+    {"prompt_id": "candidate-004", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.8, "top_p": 0.9, "top_k": 50, "seed": 1003},
+    {"prompt_id": "candidate-005", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.2, "top_p": 0.9, "top_k": 50, "seed": 1004},
+    {"prompt_id": "candidate-006", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.4, "top_p": 0.9, "top_k": 50, "seed": 1005},
+    {"prompt_id": "candidate-007", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.6, "top_p": 0.9, "top_k": 50, "seed": 1006},
+    {"prompt_id": "candidate-008", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.8, "top_p": 0.9, "top_k": 50, "seed": 1007},
+    {"prompt_id": "candidate-009", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.2, "top_p": 0.9, "top_k": 50, "seed": 1008},
+    {"prompt_id": "candidate-010", "prompt": "MEVVIVTGMSGAGK", "max_length": 100, "temperature": 0.4, "top_p": 0.9, "top_k": 50, "seed": 1009}
+  ]
+}
