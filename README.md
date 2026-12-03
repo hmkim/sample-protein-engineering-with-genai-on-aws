@@ -1,75 +1,100 @@
-# Protein binder design at scale on AWS
+# Protein candidate and binder design at scale on AWS
 
-Sample code for a hands-on workshop that designs protein binders against a
-target and runs each stage of the pipeline on the AWS service that fits it.
-Each lab writes its results to Amazon S3 and the next lab reads them.
+Sample code for a Workshop Studio lab that runs in two account modes:
 
-| Lab | Service | What it does | Models and tools |
-|---|---|---|---|
-| 1 | AWS Batch | Design binder backbones and sequences as parallel GPU jobs | RFdiffusion, ProteinMPNN |
-| 2 | Amazon SageMaker AI | Screen the designs with protein language models served as endpoints | ESM-2, SaProt |
-| 3 | AWS HealthOmics | Predict the binder-target complex as a private GPU workflow | Boltz-2 (Nextflow) |
-| 4 | Notebook | Score the binder-target interaction | ipSAE |
-| 5 | Amazon Bedrock AgentCore | Run the whole pipeline from a plain-language request | Strands Agents, Amazon Bedrock |
+- **Workshop Studio default:** ProGen2 sequence generation on CPU AWS Batch.
+  This path runs without EC2 GPU quota. The sequences are not target-conditioned
+  binders; downstream models rank interaction hypotheses for follow-up.
+- **CustomerProvided self-paced:** RFdiffusion and ProteinMPNN on GPU AWS Batch.
+  This path performs structure-based, target-conditioned de novo binder design.
 
-All models are open source with permissive licenses (BSD, MIT). See each lab
-folder's README for details and the per-lab notes on what has been validated.
+Both paths write results to Amazon S3 and then use the same downstream services.
+
+| Lab | Service | Default Workshop Studio path | CustomerProvided GPU path |
+| --- | --- | --- | --- |
+| 1 | AWS Batch | Generate protein sequences with ProGen2 on CPU | Design target-conditioned backbones and sequences with RFdiffusion + ProteinMPNN |
+| 2 | Amazon SageMaker AI | CPU endpoints; rank ProGen2 candidates with ESM-2 and treat masked SaProt output as diagnostic | CPU or GPU endpoints; use ESM-2 and structure-aware SaProt ranking when backbones exist |
+| 3 | AWS HealthOmics | Predict candidate-target complexes with Boltz-2 | Same |
+| 4 | Notebook | Rank predicted interfaces with ipSAE | Same |
+| 5 | Amazon Bedrock AgentCore | Orchestrate the CPU candidate workflow | Expose the GPU design tool when its Batch resources exist |
+
+Embedding distance, Boltz-2 confidence, ipTM, and ipSAE are model-derived
+prioritization signals. They do not prove that a generated sequence binds the
+target. Experimental validation is required.
 
 ## Layout
 
-```
-lab1-binder-design-deployment.ipynb   Lab 1: Batch compute environment, queue, job definition
-lab1-binder-design-inference.ipynb    Lab 1: submit design jobs, collect FASTA + backbones
-lab1-binder-design/                   container (RFdiffusion + ProteinMPNN) and input notes
-lab2-plm-screening-deployment.ipynb   Lab 2: deploy ESM-2 and SaProt endpoints
-lab2-plm-screening-inference.ipynb    Lab 2: embed, rank, keep top candidates
-lab2-plm-screening/                   inference scripts for both endpoints
-lab3-boltz-on-healthomics.ipynb       Lab 3: Boltz-2 private workflow and runs
-lab3-complex-prediction/              container and Nextflow definition
-lab4-ipsae-scoring.ipynb              Lab 4: ipSAE scoring and ranking
-lab4-interaction-scoring/             notes
-lab5-agentcore-agent.ipynb            Lab 5: gateway tools and agent deployment
-lab5-agent/                           tool Lambdas, Strands agent, setup script
-utils/                                shared helpers (IAM role lookup, PDB utilities)
+```text
+lab1-progen-deployment.ipynb           Lab 1 default: CPU Batch resources
+lab1-progen-inference.ipynb            Lab 1 default: ProGen2 generation
+lab1-progen/                           ProGen2 container and notebook generator
+lab1-binder-design-deployment.ipynb    Lab 1 advanced: GPU Batch resources
+lab1-binder-design-inference.ipynb     Lab 1 advanced: RFdiffusion + ProteinMPNN
+lab1-binder-design/                    GPU binder-design container and inputs
+lab2-plm-screening-deployment.ipynb    Lab 2: deploy ESM-2 and SaProt endpoints
+lab2-plm-screening-inference.ipynb     Lab 2: source-aware embedding and ranking
+lab2-plm-screening/                    endpoint inference scripts
+lab3-boltz-on-healthomics.ipynb        Lab 3: Boltz-2 private workflow and runs
+lab3-complex-prediction/               container and Nextflow definition
+lab4-ipsae-scoring.ipynb               Lab 4: ipSAE scoring and ranking
+lab5-agentcore-agent.ipynb             Lab 5: gateway tools and agent deployment
+lab5-agent/                            Lambda tools and Strands agent
+utils/                                 shared helpers
 ```
 
 ## Prerequisites
 
-The notebooks are written for Amazon SageMaker Studio Code Editor with the
-`Base (Python 3.12.9)` kernel and Docker available. The SageMaker execution
-role needs these managed policies plus read and write access to the workshop
-S3 bucket (`workshop-data-<account-id>`):
+The notebooks target Amazon SageMaker Studio Code Editor with the
+`Base (Python 3.12.9)` kernel and Docker available. The execution role needs the
+permissions created by the workshop CloudFormation templates, including access
+to AWS Batch, Amazon ECR, AWS HealthOmics, the workshop S3 bucket, Lambda, and
+Amazon Bedrock AgentCore.
 
-```
-arn:aws:iam::aws:policy/AWSBatchFullAccess
-arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryFullAccess
-arn:aws:iam::aws:policy/AmazonOmicsFullAccess
-```
+The CustomerProvided path also needs EC2 G-family quota and SageMaker GPU
+endpoint quota. Standard Workshop-Studio-provided accounts do not supply EC2 GPU
+quota, so use the ProGen2 CPU path there.
 
-Lab 5 also needs the Lambda, AgentCore and CDK deployment permissions
-described in `lab5-agent/README.md`, and the IAM roles the workshop's
-CloudFormation templates create (`BatchServiceRole`, `BatchJobRole`,
-`OmicsWorkflowRole`, `AgentToolsLambdaRole`, `AgentCoreGatewayRole`).
+## Run order
 
-## Running the labs
+### Workshop Studio default
 
-Run the notebooks in order. Each lab depends on the S3 outputs of the one
-before it:
+1. Build `lab1-progen/container`, then run `lab1-progen-deployment.ipynb` and
+   `lab1-progen-inference.ipynb`.
+2. Run the Lab 2 notebooks with `DESIGN_SOURCE=progen2` and CPU compute mode.
+3. Run Labs 3 and 4.
+4. Run `lab5-agentcore-agent.ipynb` and the terminal steps in
+   `lab5-agent/README.md`.
 
-1. `lab1-binder-design-deployment.ipynb`, then `lab1-binder-design-inference.ipynb`
-2. `lab2-plm-screening-deployment.ipynb`, then `lab2-plm-screening-inference.ipynb`
-3. `lab3-boltz-on-healthomics.ipynb`
-4. `lab4-ipsae-scoring.ipynb`
-5. `lab5-agentcore-agent.ipynb`, then the terminal steps in `lab5-agent/README.md`
+### CustomerProvided self-paced
+
+1. Build `lab1-binder-design/container`, then run the two binder-design notebooks.
+2. Run Lab 2 with `DESIGN_SOURCE=binder_design`. Set
+   `WORKSHOP_COMPUTE_MODE=gpu` only when the account has endpoint quota.
+3. Continue with Labs 3 to 5.
 
 ## Validation status
 
-This branch is a redesign in progress. The notebooks, containers and agent
-code have been checked for syntax and for consistency of the S3 data contract
-between labs, but they have not yet been executed end to end on GPU against a
-live AWS account. Each lab README lists what remains to be validated before
-running an event.
+The RFdiffusion, PLM, HealthOmics, ipSAE, and AgentCore GPU-path implementation
+has been executed end to end in a live AWS account. The new ProGen2 CPU path and
+CPU SageMaker endpoint mode are being revalidated before the Workshop Studio
+build is published.
+
+## Model and tool sources
+
+| Model or tool | Upstream source | License |
+| --- | --- | --- |
+| ProGen2-small | https://huggingface.co/hugohrban/progen2-small and https://github.com/salesforce/progen | BSD-3-Clause |
+| RFdiffusion | https://github.com/RosettaCommons/RFdiffusion | Upstream repository license |
+| ProteinMPNN | https://github.com/dauparas/ProteinMPNN | MIT |
+| ESM-2 | https://github.com/facebookresearch/esm | MIT |
+| SaProt | https://github.com/westlake-repl/SaProt | MIT |
+| Foldseek | https://github.com/steineggerlab/foldseek | GPL-3.0 |
+| Boltz | https://github.com/jwohlwend/boltz | MIT |
+| ipSAE | https://github.com/DunbrackLab/IPSAE | Upstream repository license |
+
+The generated and precomputed sequences in this repository are instructional
+samples. They are not experimentally validated proteins or confirmed binders.
 
 ## License
 
-MIT-0. See `LICENSE`.
+MIT-0. See `LICENSE`. Models and external tools retain their upstream licenses.

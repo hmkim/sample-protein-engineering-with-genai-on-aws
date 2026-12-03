@@ -1,9 +1,9 @@
-"""AgentCore Runtime entrypoint for the protein binder research agent.
+"""AgentCore Runtime entrypoint for the protein candidate research agent.
 
-The agent plans the design -> screen -> predict -> score pipeline and runs it by
-calling the AgentCore Gateway tools over MCP (streamable HTTP) with SigV4-signed
-requests. The gateway URL and the Bedrock model id come from environment
-variables so nothing account-specific is baked into the code.
+The default plan runs ProGen2 candidate generation on CPU, PLM screening, complex
+prediction, and interface-score interpretation. A separate GPU tool provides
+target-conditioned RFdiffusion + ProteinMPNN design in CustomerProvided accounts.
+The gateway URL and Bedrock model id come from environment variables.
 
 Copy this file over the CLI template entrypoint (app/<AgentName>/main.py) as the
 Lab 5 notebook describes, then set GATEWAY_URL and MODEL_ID in the project
@@ -34,23 +34,31 @@ MODEL_ID = os.environ.get("MODEL_ID", "global.anthropic.claude-sonnet-4-6")
 # AgentCore Gateway signs requests for the bedrock-agentcore service.
 GATEWAY_SERVICE = "bedrock-agentcore"
 
-SYSTEM_PROMPT = """You are a research assistant for protein binder design on AWS.
+SYSTEM_PROMPT = """You are a research assistant for protein candidate generation and interaction-hypothesis evaluation on AWS.
 
-You design binders against a prepared target, screen them, predict the complexes,
-and rank them. Use the tools in this order and respect that some steps are long
-running:
+Use the Workshop Studio CPU path by default:
 
-1. design_binders_start to submit the design jobs, then poll design_binders_status
-   until all_done is true. Do not poll faster than every 30 seconds.
-2. screen_by_plm to rank the designs and keep the top candidates.
-3. predict_complex_start to start the complex prediction, then poll
-   predict_complex_status until the run status is COMPLETED. Do not poll faster
-   than every 30 seconds.
-4. score_interaction to rank the candidates.
+1. Call generate_candidates_start, then poll generate_candidates_status until
+   all_done is true. Keep the returned run_id. Do not poll faster than every 30 seconds.
+2. Call screen_by_plm with source=progen2 and that run_id. Keep the requested top candidates.
+3. Call predict_complex_start, then poll predict_complex_status until the run
+   status is COMPLETED. Do not poll faster than every 30 seconds.
+4. Call score_interaction to rank the predicted interfaces.
 
-Report the ranked candidates with their scores and the S3 locations. If a tool
+If a status tool returns any_failed=true or an error field, stop the pipeline and
+report the failed jobs rather than continuing with partial output.
+
+ProGen2 is not conditioned on the target, PLM similarity is not binding strength,
+and a high Boltz-2/ipSAE/ipTM score does not prove binding. Describe results as
+ranked hypotheses for follow-up, never as validated binders.
+
+The design_binders tools are an advanced CustomerProvided GPU path. Use them only
+when the user explicitly says the RFdiffusion GPU Batch resources are prepared.
+Otherwise use generate_candidates.
+
+Report candidate ids, scores, scientific caveats, and S3 locations. If a tool
 returns an error field, stop and report it instead of guessing. Never invent
-design ids, sequences, run ids, or scores; use only what the tools return.
+candidate ids, sequences, run ids, or scores; use only tool results.
 """
 
 

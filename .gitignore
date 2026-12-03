@@ -162,6 +162,7 @@ cython_debug/
 #.idea/
 
 # Workshop run-time data (model weights, run outputs) stays local
+data/lab1-progen/
 data/lab1-binder-design/
 data/lab2-plm-screening/
 data/lab3-complex/

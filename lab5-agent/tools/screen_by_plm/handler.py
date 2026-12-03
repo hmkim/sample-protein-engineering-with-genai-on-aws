@@ -1,13 +1,9 @@
-"""Gateway tool Lambda: screen designed sequences with protein language models.
+"""Gateway tool Lambda: screen protein candidates with SageMaker PLMs.
 
-Tool:
-  screen_by_plm(top_n, reference_sequence?)
-      Read the Lab 1 designs, embed each sequence with the ESM-2 and SaProt
-      SageMaker endpoints, rank them, write the Lab 2 outputs, and return the
-      ranked top list. Runs synchronously because the endpoints are fast.
-
-SCAFFOLD: the endpoint request/response shape and the ranking choice have not
-been run end to end. Validate before an event.
+The Lambda has no Foldseek binary or candidate backbone files, so it uses ESM-2
+for ranking and sends masked 3Di tokens to SaProt as a diagnostic call. The Lab 2
+notebook performs the full ESM-2 + SaProt ranking for GPU-path candidates that
+have designed backbones.
 """
 
 import csv
@@ -22,6 +18,11 @@ import common
 
 ESM2_ENDPOINT = os.environ.get("ESM2_ENDPOINT", "esm2-650m-endpoint")
 SAPROT_ENDPOINT = os.environ.get("SAPROT_ENDPOINT", "saprot-650m-endpoint")
+DEFAULT_REFERENCE = os.environ.get("REFERENCE_SEQUENCE")
+SOURCE_PREFIXES = {
+    "progen2": common.PROGEN_DESIGNS_PREFIX,
+    "binder_design": common.BINDER_DESIGNS_PREFIX,
+}
 
 
 def _runtime():
@@ -29,7 +30,6 @@ def _runtime():
 
 
 def _embed(endpoint, sequence):
-    """Call one endpoint and return the mean-pooled embedding vector."""
     response = _runtime().invoke_endpoint(
         EndpointName=endpoint,
         ContentType="application/json",
@@ -40,96 +40,150 @@ def _embed(endpoint, sequence):
     return payload["embeddings"][0]
 
 
+def _masked_sa(sequence):
+    return "".join(f"{residue}#" for residue in sequence)
+
+
 def _cosine_distance(a, b):
     dot = sum(x * y for x, y in zip(a, b))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if na == 0 or nb == 0:
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0 or norm_b == 0:
         return 1.0
-    return 1.0 - dot / (na * nb)
+    return 1.0 - dot / (norm_a * norm_b)
 
 
-def _load_designs():
-    """Read every Lab 1 design FASTA into a list of (id, sequence)."""
-    designs = []
-    for key in common.s3_list_keys(common.LAB1_DESIGNS_PREFIX + "/"):
-        if not key.endswith(".fasta"):
-            continue
-        designs.extend(common.parse_fasta(common.s3_read_text(key)))
-    return designs
+def _load_candidates(source, run_id=None):
+    prefix = SOURCE_PREFIXES[source]
+    if source == "progen2" and run_id:
+        prefix = f"{prefix}/{run_id}"
+    prefix += "/"
+    candidates = []
+    for key in common.s3_list_keys(prefix):
+        if key.endswith(".fasta"):
+            candidates.extend(common.parse_fasta(common.s3_read_text(key)))
+    return candidates
 
 
 def screen_by_plm(event):
     top_n = common.require_int(event, "top_n", 1, 50)
-    reference = event.get("reference_sequence")
-    if reference is not None and not isinstance(reference, str):
-        raise ValueError("reference_sequence must be a string")
+    source = event.get("source", "progen2")
+    if source not in SOURCE_PREFIXES:
+        raise ValueError("source must be progen2 or binder_design")
+    run_id = event.get("run_id")
+    if source == "progen2" and not run_id:
+        raise ValueError("run_id is required when source is progen2")
+    if run_id is not None and not isinstance(run_id, str):
+        raise ValueError("run_id must be a string")
+    reference = event.get("reference_sequence") or DEFAULT_REFERENCE
+    if not isinstance(reference, str) or not reference:
+        raise ValueError("reference_sequence is required when no default is configured")
 
-    designs = _load_designs()
-    if not designs:
+    candidates = _load_candidates(source, run_id)
+    if not candidates:
+        location = SOURCE_PREFIXES[source] + (f"/{run_id}" if run_id else "")
         return common.error(
-            "No Lab 1 designs found. Run design_binders first and wait for the jobs to finish."
+            f"No {source} candidates found under {location}. "
+            "Run the matching Lab 1 generation step first."
         )
 
+    ref_esm = _embed(ESM2_ENDPOINT, reference)
     rows = []
-    if reference:
-        ref_esm = _embed(ESM2_ENDPOINT, reference)
-        ref_saprot = _embed(SAPROT_ENDPOINT, reference)
-        for design_id, seq in designs:
-            d_esm = _cosine_distance(ref_esm, _embed(ESM2_ENDPOINT, seq))
-            d_saprot = _cosine_distance(ref_saprot, _embed(SAPROT_ENDPOINT, seq))
-            rows.append({
-                "design_id": design_id,
-                "sequence": seq,
-                "esm2_distance": d_esm,
-                "saprot_distance": d_saprot,
-                "mean_distance": (d_esm + d_saprot) / 2.0,
-            })
-        # Closer to the reference ranks higher.
-        rows.sort(key=lambda r: r["mean_distance"])
-    else:
-        # With no reference there is nothing to rank against. Embed each
-        # sequence (so the endpoints are exercised) and keep file order.
-        for design_id, seq in designs:
-            _embed(ESM2_ENDPOINT, seq)
-            _embed(SAPROT_ENDPOINT, seq)
-            rows.append({
-                "design_id": design_id,
-                "sequence": seq,
-                "esm2_distance": None,
+    for candidate_id, sequence in candidates:
+        esm2_distance = _cosine_distance(
+            ref_esm, _embed(ESM2_ENDPOINT, sequence)
+        )
+        rows.append(
+            {
+                "design_id": candidate_id,
+                "sequence": sequence,
+                "source": source,
+                "backbone": None,
+                "esm2_distance": esm2_distance,
                 "saprot_distance": None,
-                "mean_distance": None,
-            })
+            }
+        )
 
+    rows.sort(key=lambda row: row["esm2_distance"])
     for rank, row in enumerate(rows, start=1):
-        row["rank"] = rank
-
+        row["esm2_rank"] = rank
+        row["saprot_rank"] = None
+        row["ranking_score"] = rank
     top = rows[:top_n]
 
-    # Write the Lab 2 outputs: top_candidates.fasta and scores.csv.
-    fasta = "".join(f">{r['design_id']}\n{r['sequence']}\n" for r in top)
+    # SaProt is diagnostic in the Lambda path because Foldseek/backbones are not
+    # packaged. Limit masked-token calls to the selected candidates and do not
+    # fail the ESM-2 ranking when a diagnostic call fails.
+    saprot_diagnostic_error = None
+    try:
+        ref_saprot = _embed(SAPROT_ENDPOINT, _masked_sa(reference))
+        for row in top:
+            row["saprot_distance"] = _cosine_distance(
+                ref_saprot,
+                _embed(SAPROT_ENDPOINT, _masked_sa(row["sequence"])),
+            )
+    except Exception as exc:  # noqa: BLE001 - optional diagnostic only
+        saprot_diagnostic_error = str(exc)
+
+    fasta = "".join(
+        f">{row['design_id']} source={source},ranking_method=esm2_only,"
+        f"esm2_distance={row['esm2_distance']}\n{row['sequence']}\n"
+        for row in top
+    )
     common.s3_write_text(f"{common.LAB2_PREFIX}/top_candidates.fasta", fasta)
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["design_id", "esm2_distance", "saprot_distance", "mean_distance", "rank"])
-    for r in rows:
-        writer.writerow([
-            r["design_id"], r["esm2_distance"], r["saprot_distance"],
-            r["mean_distance"], r["rank"],
-        ])
+    writer.writerow(
+        [
+            "design_id", "source", "sequence", "backbone", "esm2_distance",
+            "saprot_distance", "esm2_rank", "saprot_rank", "ranking_score",
+            "ranking_method",
+        ]
+    )
+    for row in rows:
+        writer.writerow(
+            [
+                row["design_id"],
+                row["source"],
+                row["sequence"],
+                row["backbone"],
+                row["esm2_distance"],
+                row["saprot_distance"],
+                row["esm2_rank"],
+                row["saprot_rank"],
+                row["ranking_score"],
+                "esm2_only",
+            ]
+        )
     common.s3_write_text(f"{common.LAB2_PREFIX}/scores.csv", buffer.getvalue())
 
-    return common.ok({
-        "screened": len(rows),
-        "reference_used": bool(reference),
-        "top": [
-            {"design_id": r["design_id"], "rank": r["rank"], "mean_distance": r["mean_distance"]}
-            for r in top
-        ],
-        "top_candidates_key": f"{common.LAB2_PREFIX}/top_candidates.fasta",
-        "scores_key": f"{common.LAB2_PREFIX}/scores.csv",
-    })
+    return common.ok(
+        {
+            "screened": len(rows),
+            "source": source,
+            "run_id": run_id,
+            "reference_used": True,
+            "ranking_method": "ESM-2 cosine distance to the reference",
+            "scientific_scope": (
+                "Embedding distance measures reference similarity, not target binding. "
+                "SaProt used masked structure tokens only for the selected candidates "
+                "and was not used to rank."
+            ),
+            "saprot_diagnostic_error": saprot_diagnostic_error,
+            "top": [
+                {
+                    "design_id": row["design_id"],
+                    "rank": row["esm2_rank"],
+                    "esm2_distance": row["esm2_distance"],
+                    "saprot_distance": row["saprot_distance"],
+                }
+                for row in top
+            ],
+            "top_candidates_key": f"{common.LAB2_PREFIX}/top_candidates.fasta",
+            "scores_key": f"{common.LAB2_PREFIX}/scores.csv",
+        }
+    )
 
 
 _DISPATCH = {"screen_by_plm": screen_by_plm}

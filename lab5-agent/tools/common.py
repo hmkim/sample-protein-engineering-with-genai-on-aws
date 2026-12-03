@@ -4,9 +4,9 @@ Each tool Lambda packages this module next to its handler.py. The handlers
 dispatch on the tool name that AgentCore Gateway puts in the Lambda client
 context and return plain JSON-serialisable dicts.
 
-SCAFFOLD: part of the 2026-12 redesign. The Gateway event/context field names,
-the Batch/SageMaker/HealthOmics call shapes, and the minimal PDB parser have not
-been run end to end. Validate before an event.
+The original GPU-path Gateway event shape and AgentCore wiring were validated
+end to end in a live AWS account. The new ProGen2 generator and source-aware
+screening changes require a fresh validation run before an event.
 """
 
 import json
@@ -16,7 +16,10 @@ import re
 import boto3
 
 # S3 prefixes (the workshop S3 data contract). {bucket} is workshop-data-<account>.
-LAB1_DESIGNS_PREFIX = "lab1-binder-design/designs"
+PROGEN_DESIGNS_PREFIX = "lab1-progen/designs"
+BINDER_DESIGNS_PREFIX = "lab1-binder-design/designs"
+# Retained for the target-conditioned GPU tool.
+LAB1_DESIGNS_PREFIX = BINDER_DESIGNS_PREFIX
 LAB1_TARGET_KEY = "lab1-binder-design/target/target.pdb"
 LAB2_PREFIX = "lab2-plm-screening"
 LAB3_INPUT_PREFIX = "lab3-complex/input"

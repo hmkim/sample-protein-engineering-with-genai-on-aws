@@ -6,8 +6,8 @@
 #   bash setup.sh              install Node.js, uv, and the AgentCore CLI
 #   bash setup.sh --bootstrap  also run cdk bootstrap for this account/region
 #
-# SCAFFOLD: the Node.js install path in the Code Editor image and the CDK
-# bootstrap step have not been run end to end. Validate before an event.
+# The setup and CDK bootstrap path were executed during the original GPU-path
+# validation. Recheck the current CLI/template versions before an event.
 set -euo pipefail
 
 NODE_MIN_MAJOR=20

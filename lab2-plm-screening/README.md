@@ -1,62 +1,70 @@
-# Lab 2: Screen designs with protein language models on SageMaker AI
+# Lab 2: Screen protein candidates on SageMaker AI
 
-Replaces the former AMPLIFY lab. Lab 1 produces many designed binder sequences.
-This lab embeds each sequence with two protein language models served as Amazon
-SageMaker AI real-time endpoints, ranks the designs against a reference, and
-keeps the top candidates for the complex prediction in Lab 3.
+Lab 2 serves ESM-2 and SaProt as SageMaker AI real-time endpoints. It supports
+two Lab 1 sources:
+
+- `DESIGN_SOURCE=progen2` is the Workshop Studio default. ProGen2 produces no
+  backbone, so SaProt receives masked 3Di structure tokens as a diagnostic and
+  ESM-2 alone ranks candidates by reference-sequence similarity.
+- `DESIGN_SOURCE=binder_design` loads the target-conditioned GPU designs and
+  their PDB backbones. Foldseek derives 3Di tokens, and the notebook combines
+  ESM-2 and SaProt ranks.
+
+Embedding similarity is not binding strength. The selected sequences are
+candidate-target interaction hypotheses for the Boltz-2 step.
 
 ## Models
 
-Two models are compared so the screen is not tied to a single view of a sequence:
+- **ESM-2 650M** (`facebook/esm2_t33_650M_UR50D`, MIT): sequence-only.
+- **SaProt 650M** (`westlake-repl/SaProt_650M_AF2`, MIT): amino-acid plus
+  Foldseek 3Di structure tokens. `#` represents a missing structure token.
 
-- **ESM-2 650M** (`facebook/esm2_t33_650M_UR50D`, MIT license). Sequence-only
-  baseline. Reads the amino acid sequence and returns a per-residue hidden state.
-- **SaProt 650M** (`westlake-repl/SaProt_650M_AF2`, MIT license). Structure-aware.
-  Reads a structure-aware (SA) sequence built from the amino acid sequence and the
-  Foldseek 3Di tokens of the Lab 1 backbone.
-
-Both use the ESM architecture and load with `EsmTokenizer` + `EsmForMaskedLM`.
+Both models use the ESM architecture and load through `EsmTokenizer` and
+`EsmForMaskedLM`.
 
 ## Inference code
 
-`code/esm2/inference.py` and `code/saprot/inference.py` follow the SageMaker
-`model_fn` / `input_fn` / `predict_fn` / `output_fn` contract.
+`code/esm2/inference.py` and `code/saprot/inference.py` implement the SageMaker
+`model_fn`, `input_fn`, `predict_fn`, and `output_fn` contract.
 
 - Request: `{"sequence": "<AA or SA sequence>", "mode": "embeddings"}`
-- Response: `{"embeddings": [[...]]}`, the mean-pooled last hidden state with the
-  BOS and EOS positions excluded.
+- Response: `{"embeddings": [[...]]}` containing the mean-pooled final hidden
+  state with BOS and EOS positions excluded.
 
-The model id is passed to the container with the `PLM_MODEL_ID` environment
-variable, and the weights download from the Hugging Face Hub at container start,
-so the model artifact is an empty placeholder tarball.
+The model ID is passed in `PLM_MODEL_ID`. Each endpoint downloads its pinned
+Transformers dependency and model weights from Hugging Face when the container
+starts; the SageMaker model artifact is an empty placeholder tarball.
 
 ## Notebooks
 
-- `lab2-plm-screening-deployment.ipynb` (repo root) deploys both endpoints
-  (`esm2-650m-endpoint`, `saprot-650m-endpoint`) on `ml.g5.2xlarge` with the
-  PyTorch inference DLC and smoke-tests each.
-- `lab2-plm-screening-inference.ipynb` (repo root) loads the Lab 1 designs,
-  builds SA sequences with Foldseek, embeds the reference and designs with both
-  models, ranks by mean rank of the two cosine distances, and writes the outputs.
+- `lab2-plm-screening-deployment.ipynb` deploys both endpoints. CPU mode is the
+  default and tries `ml.m5.2xlarge`, `ml.m6i.2xlarge`, then `ml.r5.xlarge`.
+  Set `WORKSHOP_COMPUTE_MODE=gpu` only in a CustomerProvided account with quota.
+- `lab2-plm-screening-inference.ipynb` loads the selected Lab 1 source, creates
+  structure-aware input when backbones exist, ranks the candidates, and writes
+  the handoff files for Lab 3.
 
 ## S3 contract
 
-Reads:
+Reads one of:
 
-- `s3://workshop-data-<account_id>/lab1-binder-design/designs/*.fasta`
-- `s3://workshop-data-<account_id>/lab1-binder-design/designs/backbones/<batch_id>/*.pdb`
+- `s3://workshop-data-<account-id>/lab1-progen/designs/<run-id>/*.fasta`
+- `s3://workshop-data-<account-id>/lab1-binder-design/designs/*.fasta`
+- `s3://workshop-data-<account-id>/lab1-binder-design/designs/backbones/**/*.pdb`
 
 Writes:
 
-- `s3://workshop-data-<account_id>/lab2-plm-screening/top_candidates.fasta`
-- `s3://workshop-data-<account_id>/lab2-plm-screening/scores.csv`
+- `s3://workshop-data-<account-id>/lab2-plm-screening/top_candidates.fasta`
+- `s3://workshop-data-<account-id>/lab2-plm-screening/scores.csv`
 
-## Status
+## Validation status
 
-NOT YET RUN ON GPU. The inference scripts, the PyTorch DLC version, the
-transformers pins, the Foldseek binary on the Code Editor image, and the SaProt
-tokenization have not been validated end to end. Build and run both notebooks
-once on a GPU instance before the lab is used.
+The GPU endpoint path and real ESM-2/SaProt embeddings were executed end to end
+in a live AWS account during the binder-design redesign. The new CPU endpoint
+mode and ProGen2 source branch require a fresh timed run before publishing this
+revision. Static notebook and Python checks have passed.
+
+Sources:
 
 - ESM-2: https://github.com/facebookresearch/esm
 - SaProt: https://github.com/westlake-repl/SaProt

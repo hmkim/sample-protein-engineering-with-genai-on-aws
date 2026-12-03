@@ -1,16 +1,19 @@
 # Lab 5: Researcher agent on Amazon Bedrock AgentCore
 
-This lab wraps the Lab 1 to Lab 4 operations as tools an agent can call, then
-builds and deploys a research agent that runs the whole binder-design pipeline
+This lab wraps the default CPU candidate-generation path and the optional GPU
+binder-design path as tools. It deploys a research agent that can run candidate
+generation, screening, complex prediction, and interface-score interpretation
 from a natural-language request.
+
+The default path uses ProGen2. ProGen2 is not target-conditioned, and model
+confidence scores do not prove binding. The RFdiffusion/ProteinMPNN tool is an
+advanced CustomerProvided path that requires GPU Batch resources.
 
 ## Status
 
-Part of the 2026-12 redesign. NOT YET RUN END TO END. The AgentCore CLI flags
-and template layout, the Node.js install in Code Editor, the CDK bootstrap, the
-Gateway Lambda event/context field names, the SigV4 MCP client, the Strands
-MCPClient wiring, and AgentCore Memory enablement all need validation on a real
-account before the lab is used.
+The original GPU-path agent was validated end to end in a live AWS account. The
+CPU-path `generate_candidates` tool and its updated gateway schema require a
+fresh validation run before an event.
 
 ## Layout
 
@@ -20,7 +23,8 @@ lab5-agent/
   tools/
     common.py                  shared helpers (S3, validation, PDB reader)
     tool_schemas.json          MCP tool schemas, one list per gateway target
-    design_binders/handler.py  design_binders_start / design_binders_status
+    generate_candidates/handler.py generate_candidates_start / status (CPU default)
+    design_binders/handler.py  design_binders_start / status (GPU advanced)
     screen_by_plm/handler.py   screen_by_plm
     predict_complex/handler.py predict_complex_start / predict_complex_status
     score_interaction/handler.py score_interaction
@@ -39,7 +43,8 @@ running work is split into a start call and a status call.
 
 | Target / Lambda | Tools | Service |
 | --- | --- | --- |
-| `design_binders` / `agent-tool-design-binders` | `design_binders_start`, `design_binders_status` | AWS Batch (Lab 1) |
+| `generate_candidates` / `agent-tool-generate-candidates` | `generate_candidates_start`, `generate_candidates_status` | AWS Batch CPU (Lab 1 default) |
+| `design_binders` / `agent-tool-design-binders` | `design_binders_start`, `design_binders_status` | AWS Batch GPU (Lab 1 self-paced) |
 | `screen_by_plm` / `agent-tool-screen-by-plm` | `screen_by_plm` | SageMaker endpoints (Lab 2) |
 | `predict_complex` / `agent-tool-predict-complex` | `predict_complex_start`, `predict_complex_status` | HealthOmics (Lab 3) |
 | `score_interaction` / `agent-tool-score-interaction` | `score_interaction` | S3 + ipTM (Lab 4) |
@@ -56,10 +61,15 @@ The notebook sets these on the Lambda functions. No value is baked into code.
 | Variable | Used by | Example |
 | --- | --- | --- |
 | `BUCKET` | all | `workshop-data-<account_id>` |
+| `JOB_QUEUE` | generate-candidates | `progen2-cpu-queue` |
+| `JOB_DEFINITION` | generate-candidates | `progen2-cpu-def` |
+| `OUTPUT_PREFIX` | generate-candidates | `lab1-progen/designs` |
+| `SEED_PREFIX` | generate-candidates | `MEVVIVTGMSGAGK` |
 | `JOB_QUEUE` | design-binders | `binder-design-queue` |
 | `JOB_DEFINITION` | design-binders | `binder-design-def` |
 | `ESM2_ENDPOINT` | screen-by-plm | `esm2-650m-endpoint` |
 | `SAPROT_ENDPOINT` | screen-by-plm | `saprot-650m-endpoint` |
+| `REFERENCE_SEQUENCE` | screen-by-plm | workshop reference protein sequence |
 | `WORKFLOW_NAME` | predict-complex | `Boltz2-complex` |
 | `OMICS_ROLE_ARN` | predict-complex | ARN of OmicsWorkflowRole |
 
