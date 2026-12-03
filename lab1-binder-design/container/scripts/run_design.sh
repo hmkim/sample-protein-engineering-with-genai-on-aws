@@ -117,4 +117,6 @@ PY
 # 6. Upload designed sequences, backbones and the chain map.
 aws s3 cp "${WORK}/${BATCH_ID}.fasta" "${S3_OUTPUT_PATH}/${BATCH_ID}.fasta"
 aws s3 cp "${WORK}/designed_chains.json" "${S3_OUTPUT_PATH}/backbones/${BATCH_ID}/designed_chains.json"
-aws s3 cp "${WORK}/rfd/" "${S3_OUTPUT_PATH}/backbones/${BATCH_ID}/" --recursive --exclude "*" --include "*.pdb"
+#    Only the final backbones are kept; the per-step trajectory PDBs under traj/
+#    are large (about 4 MB each) and not needed downstream.
+aws s3 cp "${WORK}/rfd/" "${S3_OUTPUT_PATH}/backbones/${BATCH_ID}/" --recursive --exclude "*" --include "*.pdb" --exclude "traj/*"
