@@ -88,10 +88,16 @@ scoring.
 The earlier AgentCore Gateway exposed eight low-level tools. A live Nova 2 Lite
 runtime invoked them, but model-driven polling exceeded the agent loop's
 recursion depth after 808 seconds. The current revision replaces that loop with
-a Standard Step Functions workflow and exposes only `run_pipeline_start` and
-`run_pipeline_status` to the agent. The rendered ASL passes the AWS Step
-Functions validator; the durable flow still requires a fresh live end-to-end
-test before an event.
+a Standard Step Functions workflow and gives the agent only
+`run_pipeline_start` and `run_pipeline_status`. In a fresh live Workshop Studio
+test, the rendered ASL passed service validation, four Batch jobs generated
+eight candidates, screening selected three run-scoped handoffs, three
+HealthOmics GPU tasks completed, and the Step Functions execution reached
+`SUCCEEDED` in about 41 minutes. Stateless status checks returned once per
+request, AgentCore Memory recalled the execution ARN across turns, and the final
+response reported S3 artifact locations with the required non-binding caveat.
+The Runtime, Memory, Gateway, state machine, Lambda tools, and SageMaker
+endpoints were then removed through the documented cleanup path.
 
 ## Model and tool sources
 
