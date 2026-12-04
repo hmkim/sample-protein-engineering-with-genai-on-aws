@@ -93,8 +93,8 @@ run, or any other error ends the execution as failed. The execution times out
 after 4 hours.
 
 Output: `stage_ids` (`generate_run_id`, `generate_job_ids`, `predict_run_id`),
-`screen` (the screening result), and `ranked_result` (the `score_interaction`
-result).
+`artifacts` (full S3 URIs for screening and prediction results), `screen` (the
+screening result), and `ranked_result` (the `score_interaction` result).
 Handlers read the gateway tool arguments as the raw Lambda event and return
 plain JSON dicts.
 

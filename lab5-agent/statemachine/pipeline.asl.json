@@ -369,6 +369,11 @@
           "generate_job_ids.$": "$.generate_start.job_ids",
           "predict_run_id.$": "$.predict_start.run_id"
         },
+        "artifacts": {
+          "top_candidates_uri.$": "$.screen.top_candidates_uri",
+          "screening_scores_uri.$": "$.screen.scores_uri",
+          "prediction_results_prefix.$": "$.predict_start.results_prefix"
+        },
         "screen.$": "$.screen",
         "ranked_result.$": "$.score"
       },

@@ -193,7 +193,9 @@ def screen_by_plm(event):
                 for row in top
             ],
             "top_candidates_key": top_candidates_key,
+            "top_candidates_uri": f"s3://{common.bucket()}/{top_candidates_key}",
             "scores_key": scores_key,
+            "scores_uri": f"s3://{common.bucket()}/{scores_key}",
         }
     )
 

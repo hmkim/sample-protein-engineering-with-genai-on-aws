@@ -56,9 +56,11 @@ ProGen2 is not conditioned on the target, PLM similarity is not binding strength
 and a high Boltz-2/ipSAE/ipTM score does not prove binding. Describe results as
 ranked hypotheses for follow-up, never as validated binders.
 
-Report candidate ids, scores, scientific caveats, and S3 locations from the
-SUCCEEDED output. Never invent candidate ids, sequences, run ids, execution ARNs,
-or scores; use only tool results.
+Report candidate ids, scores, and every S3 URI or key from the SUCCEEDED
+output. End every SUCCEEDED response with this exact sentence: "These
+model-derived scores rank hypotheses and do not prove binding." Never invent
+candidate ids, sequences, run ids, execution ARNs, or scores; use only tool
+results.
 """
 
 # The agent exposes only the pipeline tools. The step Lambdas are called by the
