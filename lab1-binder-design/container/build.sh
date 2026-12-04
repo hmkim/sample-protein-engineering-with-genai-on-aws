@@ -23,7 +23,7 @@ aws ecr describe-repositories --repository-names "$IMAGE_NAME" --region "$AWS_RE
 echo "Building image (GPU base, downloads RFdiffusion weights)..."
 if [[ "${DOCKER_HOST:-}" == "unix:///docker/proxy.sock" ]]; then
   # SageMaker Studio supports Docker API 1.41 and requires this build network.
-  DOCKER_API_VERSION="${DOCKER_API_VERSION:-1.41}" DOCKER_BUILDKIT=0 \
+  DOCKER_API_VERSION=1.41 DOCKER_BUILDKIT=0 \
     docker build --network sagemaker -t "${IMAGE_NAME}:${IMAGE_TAG}" .
 else
   docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .

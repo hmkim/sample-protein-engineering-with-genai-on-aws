@@ -85,7 +85,7 @@ _DISPATCH = {"score_interaction": score_interaction}
 
 
 def lambda_handler(event, context):
-    name = common.tool_name(context)
+    name = common.resolve_tool_name(event, context)
     handler = _DISPATCH.get(name)
     if handler is None:
         return common.error(f"unknown tool: {name}")

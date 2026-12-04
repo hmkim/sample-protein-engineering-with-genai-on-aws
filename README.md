@@ -16,7 +16,7 @@ Both paths write results to Amazon S3 and then use the same downstream services.
 | 2 | Amazon SageMaker AI | CPU endpoints; rank ProGen2 candidates with ESM-2 and treat masked SaProt output as diagnostic | CPU or GPU endpoints; use ESM-2 and structure-aware SaProt ranking when backbones exist |
 | 3 | AWS HealthOmics | Predict candidate-target complexes with Boltz-2 | Same |
 | 4 | Notebook | Rank predicted interfaces with ipSAE | Same |
-| 5 | Amazon Bedrock AgentCore | Orchestrate the CPU candidate workflow | Expose the GPU design tool when its Batch resources exist |
+| 5 | Amazon Bedrock AgentCore | Start and inspect a durable Step Functions workflow through two tools | Optional GPU design handler remains available for custom deployment |
 
 Embedding distance, Boltz-2 confidence, ipTM, and ipSAE are model-derived
 prioritization signals. They do not prove that a generated sequence binds the
@@ -61,9 +61,12 @@ quota, so use the ProGen2 CPU path there.
 1. Build `lab1-progen/container`, then run `lab1-progen-deployment.ipynb` and
    `lab1-progen-inference.ipynb`.
 2. Run the Lab 2 notebooks with `DESIGN_SOURCE=progen2` and CPU compute mode.
-3. Run Labs 3 and 4.
+3. Run Labs 3 and 4. Build the Lab 3 image from a committed checkout; it is
+   pushed under an immutable `boltz2-<git SHA>` tag.
 4. Run `lab5-agentcore-agent.ipynb` and the terminal steps in
-   `lab5-agent/README.md`.
+   `lab5-agent/README.md`. Lab 5 needs Node.js 22 or later and AgentCore CLI 1.6.0
+   (`lab5-agent/setup.sh` checks Node.js and installs the pinned CLI). Keep the Lab 2 endpoints running
+   until Lab 5 is finished.
 
 ### CustomerProvided self-paced
 
@@ -74,17 +77,21 @@ quota, so use the ProGen2 CPU path there.
 
 ## Validation status
 
-The RFdiffusion, PLM, HealthOmics, ipSAE, and AgentCore GPU-path implementation
-has been executed end to end in a live AWS account. The pinned ProGen2 image and
-CPU Batch path were also executed end to end: five jobs produced ten candidate
-sequences, and their checksummed fallback files are under
-`data/precomputed/lab1-progen/`. The CPU SageMaker path deployed both 650M
-models on `ml.m5.2xlarge`, returned 1,280-dimensional embeddings, and screened
-the ten ProGen2 candidates into the Lab 3 handoff files. Three selected
-candidates then completed Boltz-2 HealthOmics tasks and run-scoped ipSAE
-scoring. The five Lambda targets exposed eight tools through the live AgentCore
-Gateway; the current agent entrypoint connected to that Gateway and Claude
-Sonnet, selected the CPU path, and stated the scientific limitations.
+The RFdiffusion, PLM, HealthOmics, and ipSAE implementation has been exercised
+in live AWS accounts. The pinned ProGen2 image and CPU Batch path produced ten
+candidate sequences from five jobs, and their checksummed fallback files are
+under `data/precomputed/lab1-progen/`. The CPU SageMaker path deployed both 650M
+models on `ml.m5.2xlarge` and returned 1,280-dimensional embeddings. A live
+HealthOmics run completed five Boltz-2 GPU tasks, followed by run-scoped ipSAE
+scoring.
+
+The earlier AgentCore Gateway exposed eight low-level tools. A live Nova 2 Lite
+runtime invoked them, but model-driven polling exceeded the agent loop's
+recursion depth after 808 seconds. The current revision replaces that loop with
+a Standard Step Functions workflow and exposes only `run_pipeline_start` and
+`run_pipeline_status` to the agent. The rendered ASL passes the AWS Step
+Functions validator; the durable flow still requires a fresh live end-to-end
+test before an event.
 
 ## Model and tool sources
 
@@ -97,7 +104,7 @@ Sonnet, selected the CPU path, and stated the scientific limitations.
 | SaProt | https://github.com/westlake-repl/SaProt | MIT |
 | Foldseek | https://github.com/steineggerlab/foldseek | GPL-3.0 |
 | Boltz | https://github.com/jwohlwend/boltz | MIT |
-| ipSAE | https://github.com/DunbrackLab/IPSAE | Upstream repository license |
+| ipSAE | https://github.com/DunbrackLab/IPSAE (pinned to commit `6174cf9e71cb1bd660cc805856a18c4871a6dec3`) | MIT |
 
 The generated and precomputed sequences in this repository are instructional
 samples. They are not experimentally validated proteins or confirmed binders.

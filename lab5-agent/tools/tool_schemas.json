@@ -120,6 +120,10 @@
             "type": "array",
             "items": {"type": "string"},
             "description": "Optional subset of candidate ids. Omit to use all selected candidates."
+          },
+          "pipeline_run_id": {
+            "type": "string",
+            "description": "Optional ProGen2 run id used for run-scoped Lab 2 and Lab 3 S3 handoffs."
           }
         },
         "required": []
@@ -153,6 +157,44 @@
           }
         },
         "required": ["run_id"]
+      }
+    }
+  ],
+  "run_pipeline": [
+    {
+      "name": "run_pipeline_start",
+      "description": "Start the full candidate pipeline (ProGen2 generation, PLM screening, Boltz-2 complex prediction, interface scoring) as one AWS Step Functions execution and return its execution ARN. Call this once per request; the workflow waits and polls on its own.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "num_candidates": {
+            "type": "integer",
+            "description": "Number of protein sequences to generate (1 to 20)."
+          },
+          "top_n": {
+            "type": "integer",
+            "description": "Number of screened candidates to carry into complex prediction (1 to 20, not more than num_candidates)."
+          },
+          "seed_prefix": {
+            "type": "string",
+            "description": "Optional amino-acid prefix (4 to 64 standard residues). The default is the workshop reference prefix."
+          }
+        },
+        "required": ["num_candidates", "top_n"]
+      }
+    },
+    {
+      "name": "run_pipeline_status",
+      "description": "Report the status of a candidate pipeline execution. When it has succeeded, returns the stage ids and the final ranked result. Call only when the user asks about progress or the result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "execution_arn": {
+            "type": "string",
+            "description": "Execution ARN returned by run_pipeline_start."
+          }
+        },
+        "required": ["execution_arn"]
       }
     }
   ]

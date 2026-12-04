@@ -1,0 +1,383 @@
+{
+  "Comment": "Protein candidate pipeline: ProGen2 generation, PLM screening, Boltz-2 complex prediction, interface scoring. Input: num_candidates, top_n, optional seed_prefix. Replace the ${...LambdaArn} placeholders with function ARNs before creating the state machine.",
+  "StartAt": "HasSeedPrefix",
+  "TimeoutSeconds": 14400,
+  "States": {
+    "HasSeedPrefix": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.seed_prefix",
+          "IsPresent": true,
+          "Next": "GenerateStartWithSeed"
+        }
+      ],
+      "Default": "GenerateStart"
+    },
+    "GenerateStartWithSeed": {
+      "Type": "Task",
+      "Resource": "${GenerateCandidatesLambdaArn}",
+      "Parameters": {
+        "_tool": "generate_candidates_start",
+        "num_candidates.$": "$.num_candidates",
+        "seed_prefix.$": "$.seed_prefix"
+      },
+      "ResultPath": "$.generate_start",
+      "TimeoutSeconds": 330,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckGenerateStart"
+    },
+    "GenerateStart": {
+      "Type": "Task",
+      "Resource": "${GenerateCandidatesLambdaArn}",
+      "Parameters": {
+        "_tool": "generate_candidates_start",
+        "num_candidates.$": "$.num_candidates"
+      },
+      "ResultPath": "$.generate_start",
+      "TimeoutSeconds": 330,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckGenerateStart"
+    },
+    "CheckGenerateStart": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.generate_start.error",
+          "IsPresent": true,
+          "Next": "GenerateStartFailed"
+        }
+      ],
+      "Default": "WaitForGenerate"
+    },
+    "GenerateStartFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.generate_start.error"
+    },
+    "WaitForGenerate": {
+      "Type": "Wait",
+      "Seconds": 30,
+      "Next": "GenerateStatus"
+    },
+    "GenerateStatus": {
+      "Type": "Task",
+      "Resource": "${GenerateCandidatesLambdaArn}",
+      "Parameters": {
+        "_tool": "generate_candidates_status",
+        "job_ids.$": "$.generate_start.job_ids",
+        "run_id.$": "$.generate_start.run_id"
+      },
+      "ResultPath": "$.generate_status",
+      "TimeoutSeconds": 330,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckGenerateStatus"
+    },
+    "CheckGenerateStatus": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.generate_status.error",
+          "IsPresent": true,
+          "Next": "GenerateStatusFailed"
+        }
+      ],
+      "Default": "IsGenerateDone"
+    },
+    "GenerateStatusFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.generate_status.error"
+    },
+    "IsGenerateDone": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.generate_status.all_done",
+          "BooleanEquals": true,
+          "Next": "ScreenByPlm"
+        }
+      ],
+      "Default": "WaitForGenerate"
+    },
+    "ScreenByPlm": {
+      "Type": "Task",
+      "Resource": "${ScreenByPlmLambdaArn}",
+      "Parameters": {
+        "_tool": "screen_by_plm",
+        "top_n.$": "$.top_n",
+        "source": "progen2",
+        "run_id.$": "$.generate_start.run_id"
+      },
+      "ResultPath": "$.screen",
+      "TimeoutSeconds": 330,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckScreen"
+    },
+    "CheckScreen": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.screen.error",
+          "IsPresent": true,
+          "Next": "ScreenFailed"
+        }
+      ],
+      "Default": "PredictStart"
+    },
+    "ScreenFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.screen.error"
+    },
+    "PredictStart": {
+      "Type": "Task",
+      "Resource": "${PredictComplexLambdaArn}",
+      "Parameters": {
+        "_tool": "predict_complex_start",
+        "design_ids.$": "$.screen.top[*].design_id",
+        "pipeline_run_id.$": "$.generate_start.run_id"
+      },
+      "ResultPath": "$.predict_start",
+      "TimeoutSeconds": 330,
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckPredictStart"
+    },
+    "CheckPredictStart": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.predict_start.error",
+          "IsPresent": true,
+          "Next": "PredictStartFailed"
+        }
+      ],
+      "Default": "WaitForPredict"
+    },
+    "PredictStartFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.predict_start.error"
+    },
+    "WaitForPredict": {
+      "Type": "Wait",
+      "Seconds": 60,
+      "Next": "PredictStatus"
+    },
+    "PredictStatus": {
+      "Type": "Task",
+      "Resource": "${PredictComplexLambdaArn}",
+      "Parameters": {
+        "_tool": "predict_complex_status",
+        "run_id.$": "$.predict_start.run_id"
+      },
+      "ResultPath": "$.predict_status",
+      "TimeoutSeconds": 330,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckPredictStatus"
+    },
+    "CheckPredictStatus": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.predict_status.error",
+          "IsPresent": true,
+          "Next": "PredictStatusFailed"
+        }
+      ],
+      "Default": "PredictRunState"
+    },
+    "PredictStatusFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.predict_status.error"
+    },
+    "PredictRunState": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.predict_status.status",
+          "StringEquals": "COMPLETED",
+          "Next": "ScoreInteraction"
+        },
+        {
+          "Or": [
+            {
+              "Variable": "$.predict_status.status",
+              "StringEquals": "FAILED"
+            },
+            {
+              "Variable": "$.predict_status.status",
+              "StringEquals": "CANCELLED"
+            },
+            {
+              "Variable": "$.predict_status.status",
+              "StringEquals": "DELETED"
+            }
+          ],
+          "Next": "PredictRunFailed"
+        }
+      ],
+      "Default": "WaitForPredict"
+    },
+    "PredictRunFailed": {
+      "Type": "Fail",
+      "Error": "PredictionRunFailed",
+      "CausePath": "States.Format('HealthOmics run {} ended as {}: {}', $.predict_start.run_id, $.predict_status.status, $.predict_status.failure_reason)"
+    },
+    "ScoreInteraction": {
+      "Type": "Task",
+      "Resource": "${ScoreInteractionLambdaArn}",
+      "Parameters": {
+        "_tool": "score_interaction",
+        "run_id.$": "$.predict_start.run_id"
+      },
+      "ResultPath": "$.score",
+      "TimeoutSeconds": 330,
+      "Retry": [
+        {
+          "ErrorEquals": [
+            "Lambda.ServiceException",
+            "Lambda.AWSLambdaException",
+            "Lambda.SdkClientException",
+            "Lambda.TooManyRequestsException"
+          ],
+          "IntervalSeconds": 2,
+          "MaxAttempts": 6,
+          "BackoffRate": 2.0
+        }
+      ],
+      "Catch": [
+        {
+          "ErrorEquals": [
+            "States.ALL"
+          ],
+          "ResultPath": "$.error",
+          "Next": "PipelineFailed"
+        }
+      ],
+      "Next": "CheckScore"
+    },
+    "CheckScore": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.score.error",
+          "IsPresent": true,
+          "Next": "ScoreFailed"
+        }
+      ],
+      "Default": "BuildResult"
+    },
+    "ScoreFailed": {
+      "Type": "Fail",
+      "Error": "ToolReportedError",
+      "CausePath": "$.score.error"
+    },
+    "BuildResult": {
+      "Type": "Pass",
+      "Parameters": {
+        "stage_ids": {
+          "generate_run_id.$": "$.generate_start.run_id",
+          "generate_job_ids.$": "$.generate_start.job_ids",
+          "predict_run_id.$": "$.predict_start.run_id"
+        },
+        "screen.$": "$.screen",
+        "ranked_result.$": "$.score"
+      },
+      "End": true
+    },
+    "PipelineFailed": {
+      "Type": "Fail",
+      "Error": "PipelineFailed",
+      "CausePath": "States.JsonToString($.error)"
+    }
+  }
+}

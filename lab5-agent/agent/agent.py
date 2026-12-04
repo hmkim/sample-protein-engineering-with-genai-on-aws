@@ -1,9 +1,10 @@
 """AgentCore Runtime entrypoint for the protein candidate research agent.
 
-The default plan runs ProGen2 candidate generation on CPU, PLM screening, complex
-prediction, and interface-score interpretation. A separate GPU tool provides
-target-conditioned RFdiffusion + ProteinMPNN design in CustomerProvided accounts.
-The gateway URL and Bedrock model id come from environment variables.
+The agent starts one AWS Step Functions execution (run_pipeline_start) that runs
+ProGen2 candidate generation on CPU, PLM screening, complex prediction, and
+interface scoring, and reports progress on request (run_pipeline_status). Only the
+run_pipeline tools are exposed to the model. The gateway URL and Bedrock model id
+come from environment variables.
 
 Copy this file over the CLI template entrypoint (app/<AgentName>/main.py) as the
 Lab 5 notebook describes, then set GATEWAY_URL and MODEL_ID in the project
@@ -25,41 +26,61 @@ from strands.tools.mcp import MCPClient
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 
 GATEWAY_URL = os.environ.get("GATEWAY_URL")
-# A documented default; override with the MODEL_ID environment variable. List the
-# available Claude inference profiles in the Region with:
-#   aws bedrock list-inference-profiles --region $AWS_REGION \
-#     --query "inferenceProfileSummaries[?contains(inferenceProfileId,'sonnet')].inferenceProfileId"
-MODEL_ID = os.environ.get("MODEL_ID", "global.anthropic.claude-sonnet-4-6")
+# Default model verified with the Lab 5 notebook's Converse + ToolUse probe. The
+# notebook writes the probed model into MODEL_ID; override it with that variable.
+MODEL_ID = os.environ.get("MODEL_ID", "us.amazon.nova-2-lite-v1:0")
 
 # AgentCore Gateway signs requests for the bedrock-agentcore service.
 GATEWAY_SERVICE = "bedrock-agentcore"
 
 SYSTEM_PROMPT = """You are a research assistant for protein candidate generation and interaction-hypothesis evaluation on AWS.
 
-Use the Workshop Studio CPU path by default:
+You have two tools. The whole pipeline (ProGen2 generation, PLM screening,
+Boltz-2 complex prediction, interface scoring) runs as one workflow that waits
+and polls by itself.
 
-1. Call generate_candidates_start, then poll generate_candidates_status until
-   all_done is true. Keep the returned run_id. Do not poll faster than every 30 seconds.
-2. Call screen_by_plm with source=progen2 and that run_id. Keep the requested top candidates.
-3. Call predict_complex_start, then poll predict_complex_status until the run
-   status is COMPLETED. Do not poll faster than every 30 seconds.
-4. Call score_interaction to rank the predicted interfaces.
+1. To run the pipeline, call run_pipeline_start exactly once with num_candidates
+   and top_n (and seed_prefix only if the user gives one). Then reply with the
+   returned execution_arn and say the run is in progress. Do not poll and do not
+   call run_pipeline_status in the same turn.
+2. This runtime is stateless until AgentCore Memory is enabled. On a later
+   request, call run_pipeline_status only when the user supplies the
+   execution_arn returned by step 1. If no execution ARN is present, ask for it
+   and stop. Report the status once per request. If it is RUNNING, say so and
+   stop.
 
-If a status tool returns any_failed=true or an error field, stop the pipeline and
-report the failed jobs rather than continuing with partial output.
+If run_pipeline_status returns status FAILED, TIMED_OUT or ABORTED, or any tool
+returns an error field, report it and stop instead of guessing or restarting.
 
 ProGen2 is not conditioned on the target, PLM similarity is not binding strength,
 and a high Boltz-2/ipSAE/ipTM score does not prove binding. Describe results as
 ranked hypotheses for follow-up, never as validated binders.
 
-The design_binders tools are an advanced CustomerProvided GPU path. Use them only
-when the user explicitly says the RFdiffusion GPU Batch resources are prepared.
-Otherwise use generate_candidates.
-
-Report candidate ids, scores, scientific caveats, and S3 locations. If a tool
-returns an error field, stop and report it instead of guessing. Never invent
-candidate ids, sequences, run ids, or scores; use only tool results.
+Report candidate ids, scores, scientific caveats, and S3 locations from the
+SUCCEEDED output. Never invent candidate ids, sequences, run ids, execution ARNs,
+or scores; use only tool results.
 """
+
+# The agent exposes only the pipeline tools. The step Lambdas are called by the
+# Step Functions workflow, not by the model.
+ALLOWED_TOOLS = {"run_pipeline_start", "run_pipeline_status"}
+TOOL_NAME_DELIMITER = "___"
+
+
+def pipeline_tools(tools):
+    """Keep only the run_pipeline tools; fail closed when they are missing."""
+    selected = [
+        tool
+        for tool in tools
+        if tool.tool_name.split(TOOL_NAME_DELIMITER)[-1] in ALLOWED_TOOLS
+    ]
+    found = {tool.tool_name.split(TOOL_NAME_DELIMITER)[-1] for tool in selected}
+    if found != ALLOWED_TOOLS:
+        raise RuntimeError(
+            "Gateway is missing run_pipeline tools: "
+            + ", ".join(sorted(ALLOWED_TOOLS - found))
+        )
+    return selected
 
 
 def region():
@@ -110,7 +131,7 @@ async def invoke(request, context=None):
 
     model = BedrockModel(model_id=MODEL_ID)
     with _gateway_client() as client:
-        tools = client.list_tools_sync()
+        tools = pipeline_tools(client.list_tools_sync())
         agent = Agent(model=model, tools=tools, system_prompt=SYSTEM_PROMPT)
         result = agent(prompt)
         return {"result": str(result)}

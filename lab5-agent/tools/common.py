@@ -63,6 +63,21 @@ def tool_name(context):
     return raw
 
 
+def resolve_tool_name(event, context):
+    """Resolve the called tool name for Gateway and direct Lambda invocations.
+
+    AgentCore Gateway passes the tool in the Lambda client context. Direct
+    callers such as a Step Functions Task pass it as the `_tool` event field.
+    The client context wins when both are present.
+    """
+    name = tool_name(context)
+    if not name and isinstance(event, dict):
+        name = str(event.get("_tool") or "")
+    if TOOL_NAME_DELIMITER in name:
+        name = name.split(TOOL_NAME_DELIMITER, 1)[1]
+    return name
+
+
 def require_int(event, key, low, high, default=None):
     """Read a bounded integer argument from the tool event."""
     if key not in event or event[key] is None:

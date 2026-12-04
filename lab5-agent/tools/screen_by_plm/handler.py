@@ -11,6 +11,7 @@ import io
 import json
 import math
 import os
+import re
 
 import boto3
 
@@ -73,8 +74,13 @@ def screen_by_plm(event):
     run_id = event.get("run_id")
     if source == "progen2" and not run_id:
         raise ValueError("run_id is required when source is progen2")
-    if run_id is not None and not isinstance(run_id, str):
-        raise ValueError("run_id must be a string")
+    if source != "progen2" and run_id is not None:
+        raise ValueError("run_id is only supported when source is progen2")
+    if run_id is not None and (
+        not isinstance(run_id, str)
+        or not re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{8}", run_id)
+    ):
+        raise ValueError("run_id has an invalid format")
     reference = event.get("reference_sequence") or DEFAULT_REFERENCE
     if not isinstance(reference, str) or not reference:
         raise ValueError("reference_sequence is required when no default is configured")
@@ -125,12 +131,18 @@ def screen_by_plm(event):
     except Exception as exc:  # noqa: BLE001 - optional diagnostic only
         saprot_diagnostic_error = str(exc)
 
+    result_prefix = common.LAB2_PREFIX
+    if run_id:
+        result_prefix = f"{result_prefix}/runs/{run_id}"
+    top_candidates_key = f"{result_prefix}/top_candidates.fasta"
+    scores_key = f"{result_prefix}/scores.csv"
+
     fasta = "".join(
         f">{row['design_id']} source={source},ranking_method=esm2_only,"
         f"esm2_distance={row['esm2_distance']}\n{row['sequence']}\n"
         for row in top
     )
-    common.s3_write_text(f"{common.LAB2_PREFIX}/top_candidates.fasta", fasta)
+    common.s3_write_text(top_candidates_key, fasta)
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -156,7 +168,7 @@ def screen_by_plm(event):
                 "esm2_only",
             ]
         )
-    common.s3_write_text(f"{common.LAB2_PREFIX}/scores.csv", buffer.getvalue())
+    common.s3_write_text(scores_key, buffer.getvalue())
 
     return common.ok(
         {
@@ -180,8 +192,8 @@ def screen_by_plm(event):
                 }
                 for row in top
             ],
-            "top_candidates_key": f"{common.LAB2_PREFIX}/top_candidates.fasta",
-            "scores_key": f"{common.LAB2_PREFIX}/scores.csv",
+            "top_candidates_key": top_candidates_key,
+            "scores_key": scores_key,
         }
     )
 
@@ -190,7 +202,7 @@ _DISPATCH = {"screen_by_plm": screen_by_plm}
 
 
 def lambda_handler(event, context):
-    name = common.tool_name(context)
+    name = common.resolve_tool_name(event, context)
     handler = _DISPATCH.get(name)
     if handler is None:
         return common.error(f"unknown tool: {name}")

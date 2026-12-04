@@ -25,7 +25,9 @@ ipSAE (interface predicted scored aligned error) is a single Python script
 published by the Dunbrack Lab under the MIT license:
 https://github.com/DunbrackLab/IPSAE
 
-The notebook clones it into `./IPSAE` and calls it as:
+The notebook clones it into `./IPSAE`, checks out the pinned commit
+`6174cf9e71cb1bd660cc805856a18c4871a6dec3` (MIT license, upstream `main` when
+reviewed), and calls it as:
 
     python ipsae.py <pae_file> <structure_file> <pae_cutoff> <dist_cutoff>
 
@@ -53,7 +55,7 @@ Writes:
 
 ## External downloads
 
-- `git clone https://github.com/DunbrackLab/IPSAE.git`
+- `git clone https://github.com/DunbrackLab/IPSAE.git`, then `git checkout` of the pinned commit above
 - Python packages via pip: `biotite`, `py3Dmol`, `numpy`, `pandas`
 
 ## Reading the scores

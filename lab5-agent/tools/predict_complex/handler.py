@@ -1,10 +1,10 @@
 """Gateway tool Lambda: predict candidate-target complexes with Boltz-2.
 
 Tools:
-  predict_complex_start(design_ids?)
+  predict_complex_start(design_ids?, pipeline_run_id?)
       Build one Boltz YAML per top candidate (target as chain A, candidate as
       chain B), start the newest active Boltz2-complex HealthOmics workflow,
-      and return the run id.
+      and return the run id. A pipeline_run_id selects run-scoped S3 handoffs.
   predict_complex_status(run_id)
       Report the HealthOmics run status.
 
@@ -13,6 +13,7 @@ candidate inputs are revalidated whenever this handler changes.
 """
 
 import os
+import re
 
 import boto3
 
@@ -64,6 +65,13 @@ def predict_complex_start(event):
         if not isinstance(design_ids, list) or not all(isinstance(d, str) for d in design_ids):
             raise ValueError("design_ids must be a list of strings")
 
+    pipeline_run_id = event.get("pipeline_run_id")
+    if pipeline_run_id is not None:
+        if not isinstance(pipeline_run_id, str) or not re.fullmatch(
+            r"[0-9]{8}-[0-9]{6}-[a-f0-9]{8}", pipeline_run_id
+        ):
+            raise ValueError("pipeline_run_id has an invalid format")
+
     bucket = common.bucket()
 
     # Target sequence (chain A) from the Lab 1 target structure.
@@ -72,11 +80,18 @@ def predict_complex_start(event):
     if not target_seq:
         return common.error("Could not read a chain A sequence from the target PDB")
 
-    # Top candidates from Lab 2.
+    # Top candidates from Lab 2. Durable pipeline executions use run-scoped
+    # handoff keys so concurrent or repeated executions do not overwrite inputs.
     candidates_key = f"{common.LAB2_PREFIX}/top_candidates.fasta"
+    input_prefix = common.LAB3_INPUT_PREFIX
+    if pipeline_run_id:
+        candidates_key = (
+            f"{common.LAB2_PREFIX}/runs/{pipeline_run_id}/top_candidates.fasta"
+        )
+        input_prefix = f"{common.LAB3_INPUT_PREFIX}/runs/{pipeline_run_id}"
     if not common.s3_object_exists(candidates_key):
         return common.error(
-            "No Lab 2 top candidates found. Run screen_by_plm first."
+            f"No screened candidates found at {candidates_key}. Run screen_by_plm first."
         )
     candidates = common.parse_fasta(common.s3_read_text(candidates_key))
     if design_ids:
@@ -85,13 +100,17 @@ def predict_complex_start(event):
     if not candidates:
         return common.error("No candidates match the requested design_ids")
 
-    # Clear any previous input YAMLs, then write one per candidate.
+    # Clear only this execution's input prefix, then write one YAML per candidate.
     s3 = common.s3_client()
-    for key in common.s3_list_keys(common.LAB3_INPUT_PREFIX + "/"):
+    for key in common.s3_list_keys(input_prefix + "/"):
+        if not pipeline_run_id and key.startswith(
+            f"{common.LAB3_INPUT_PREFIX}/runs/"
+        ):
+            continue
         s3.delete_object(Bucket=bucket, Key=key)
     for design_id, binder_seq in candidates:
         common.s3_write_text(
-            f"{common.LAB3_INPUT_PREFIX}/{design_id}.yaml",
+            f"{input_prefix}/{design_id}.yaml",
             _boltz_yaml(target_seq, binder_seq),
         )
 
@@ -106,7 +125,7 @@ def predict_complex_start(event):
         name="Boltz2 complex prediction (agent)",
         roleArn=OMICS_ROLE_ARN,
         parameters={
-            "input_dir": f"s3://{bucket}/{common.LAB3_INPUT_PREFIX}/",
+            "input_dir": f"s3://{bucket}/{input_prefix}/",
             "boltz_parameters": f"s3://{bucket}/{common.LAB3_MODEL_PREFIX}/",
             "use_msa_server": False,
         },
@@ -119,7 +138,9 @@ def predict_complex_start(event):
     return common.ok({
         "run_id": run["id"],
         "workflow_id": workflow_id,
+        "pipeline_run_id": pipeline_run_id,
         "candidate_count": len(candidates),
+        "input_prefix": f"s3://{bucket}/{input_prefix}/",
         "results_prefix": f"s3://{bucket}/{common.LAB3_RESULTS_PREFIX}/{run['id']}/",
         "message": "Started the complex prediction. Poll predict_complex_status with this run_id.",
     })
@@ -144,7 +165,7 @@ _DISPATCH = {
 
 
 def lambda_handler(event, context):
-    name = common.tool_name(context)
+    name = common.resolve_tool_name(event, context)
     handler = _DISPATCH.get(name)
     if handler is None:
         return common.error(f"unknown tool: {name}")

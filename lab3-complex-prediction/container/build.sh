@@ -12,15 +12,24 @@ if [ -z "${AWS_REGION}" ]; then
 fi
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 IMAGE_NAME="boltz2"
-IMAGE_TAG="latest"
+IMAGE_TAG="$(./image-tag.sh)"
 REGISTRY="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 ECR_URI="${REGISTRY}/${IMAGE_NAME}:${IMAGE_TAG}"
 
 echo "Region: ${AWS_REGION}"
+echo "Image tag: ${IMAGE_TAG}"
 
 echo "Creating ECR repository if it does not exist..."
 aws ecr describe-repositories --repository-names "${IMAGE_NAME}" --region "${AWS_REGION}" --no-cli-pager >/dev/null 2>&1 || \
-    aws ecr create-repository --repository-name "${IMAGE_NAME}" --region "${AWS_REGION}" --no-cli-pager
+    aws ecr create-repository --repository-name "${IMAGE_NAME}" --image-tag-mutability IMMUTABLE --region "${AWS_REGION}" --no-cli-pager
+
+# create-repository does not change a repository that already exists. Enforce
+# immutability explicitly so a versioned tag cannot be overwritten on reruns.
+aws ecr put-image-tag-mutability \
+    --repository-name "${IMAGE_NAME}" \
+    --image-tag-mutability IMMUTABLE \
+    --region "${AWS_REGION}" \
+    --no-cli-pager >/dev/null
 
 echo "Allowing AWS HealthOmics to pull from the repository..."
 aws ecr set-repository-policy \
@@ -29,10 +38,16 @@ aws ecr set-repository-policy \
     --region "${AWS_REGION}" \
     --no-cli-pager
 
+if aws ecr describe-images --repository-name "${IMAGE_NAME}" --image-ids imageTag="${IMAGE_TAG}" \
+    --region "${AWS_REGION}" --no-cli-pager >/dev/null 2>&1; then
+    echo "Image ${ECR_URI} already exists. Tags are immutable, so nothing to build."
+    exit 0
+fi
+
 echo "Building Docker image..."
 if [[ "${DOCKER_HOST:-}" == "unix:///docker/proxy.sock" ]]; then
     # SageMaker Studio supports Docker API 1.41 and requires this build network.
-    DOCKER_API_VERSION="${DOCKER_API_VERSION:-1.41}" DOCKER_BUILDKIT=0 \
+    DOCKER_API_VERSION=1.41 DOCKER_BUILDKIT=0 \
         docker build --network sagemaker -t "${IMAGE_NAME}:${IMAGE_TAG}" .
 else
     docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .

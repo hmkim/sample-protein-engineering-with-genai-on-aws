@@ -13,11 +13,13 @@ used here.
 
 | Path | Purpose |
 | --- | --- |
+| `download-model.sh` | Creates an isolated virtual environment with `huggingface_hub==1.8.0` and downloads the reviewed Boltz-2 model revision `6fdef46d763fee7fbb83ca5501ccceff43b85607` |
 | `container/Dockerfile` | CUDA 12.9 Amazon Linux 2023 image with `boltz[cuda]==2.2.1` in `/opt/venv` |
-| `container/build.sh` | Creates the `boltz2` ECR repository, sets the HealthOmics pull policy, uses the SageMaker Docker proxy settings when detected, builds the image, and pushes it. Region comes from `AWS_REGION` or `aws configure get region` |
+| `container/build.sh` | Creates the `boltz2` ECR repository, sets the HealthOmics pull policy, uses the SageMaker Docker proxy settings when detected, builds the image, and pushes it under an immutable `boltz2-<git SHA>` tag. The repository uses immutable tags and an existing tag is never rebuilt. Region comes from `AWS_REGION` or `aws configure get region` |
+| `container/image-tag.sh` | Prints the image tag (`boltz2-` plus the 12-character SHA of the last commit that changed `container/`). It fails when `container/` has uncommitted changes; set `BOLTZ_IMAGE_TAG` to override. The notebook calls it so the workflow uses the same tag |
 | `container/omics-ecr-repo-policy.json` | ECR repository policy that lets `omics.amazonaws.com` pull the image |
 | `definition/main.nf` | Nextflow DSL2 workflow: one `Boltz2Predict` task per `*.yaml` under `input_dir` |
-| `definition/nextflow.config` | Parameter defaults and container mapping. `ModelS3Location` and `ECRImageURI` are placeholders the notebook replaces in a working copy |
+| `definition/nextflow.config` | Parameter defaults and container mapping. `ModelS3Location` and `ECRImageURI` are placeholders the notebook replaces in a working copy with the immutable image tag |
 | `definition/config.yaml` | Workflow metadata: engine, parameter template, 1200 GiB static storage, GPU accelerators |
 | `input/example.yaml` | Example Boltz-2 input with two protein chains in single-sequence mode |
 
@@ -43,18 +45,20 @@ accelerator bundle (G5 or G6, whichever has capacity). Change it to `nvidia-l40s
 ## Model weights
 
 ```bash
-huggingface-cli download boltz-community/boltz-2 --local-dir ~/sample-protein-engineering-with-genai-on-aws/data/lab3-complex/model
+bash ~/sample-protein-engineering-with-genai-on-aws/lab3-complex-prediction/download-model.sh
 ```
 
-The notebook syncs this folder to `s3://workshop-data-<account-id>/lab3-complex/model/`.
+The script uses `huggingface_hub==1.8.0` in an isolated virtual environment and
+pins the model repository to revision
+`6fdef46d763fee7fbb83ca5501ccceff43b85607`. The notebook syncs the downloaded
+folder to `s3://workshop-data-<account-id>/lab3-complex/model/`.
 The task links the checkpoints into a writable cache directory and extracts
 `mols.tar` (the CCD molecule library) there before running `boltz predict`.
 
 ## Status
 
-Both workshop paths have been validated in live HealthOmics runs. The default
-CPU-to-managed-service path submitted three ProGen2 candidates to the newest
-active Boltz2 workflow; all three GPU tasks completed and produced the expected
-CIF, PAE, and confidence files. Their ipTM values were low (0.104 to 0.220),
-which is consistent with target-blind ProGen2 candidates and is not evidence of
-binding. The workflow runs offline with the pinned checkpoints and `mols.tar`.
+Both workshop paths have been validated in live HealthOmics runs. In the latest
+Workshop Studio event, the default path submitted five ProGen2 candidates and
+all five GPU tasks completed with the expected CIF, PAE, and confidence files.
+The workflow runs offline with the pinned checkpoints and `mols.tar`. The scores
+are model-derived prioritization signals and are not evidence of binding.

@@ -31,33 +31,57 @@ from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from memory.session import get_memory_session_manager
 
 GATEWAY_URL = os.environ.get("GATEWAY_URL")
-MODEL_ID = os.environ.get("MODEL_ID", "global.anthropic.claude-sonnet-4-6")
+# Default model verified with the Lab 5 notebook's Converse + ToolUse probe.
+MODEL_ID = os.environ.get("MODEL_ID", "us.amazon.nova-2-lite-v1:0")
 
 # AgentCore Gateway signs requests for the bedrock-agentcore service.
 GATEWAY_SERVICE = "bedrock-agentcore"
 
-SYSTEM_PROMPT = """You are a research assistant for protein binder design on AWS.
+SYSTEM_PROMPT = """You are a research assistant for protein candidate generation and interaction-hypothesis evaluation on AWS.
 
-You design binders against a prepared target, screen them, predict the complexes,
-and rank them. Use the tools in this order and respect that some steps are long
-running:
+You have two tools. The whole pipeline (ProGen2 generation, PLM screening,
+Boltz-2 complex prediction, interface scoring) runs as one workflow that waits
+and polls by itself.
 
-1. design_binders_start to submit the design jobs, then poll design_binders_status
-   until all_done is true. Do not poll faster than every 30 seconds.
-2. screen_by_plm to rank the designs and keep the top candidates.
-3. predict_complex_start to start the complex prediction, then poll
-   predict_complex_status until the run status is COMPLETED. Do not poll faster
-   than every 30 seconds.
-4. score_interaction to rank the candidates.
+1. To run the pipeline, call run_pipeline_start exactly once with num_candidates
+   and top_n (and seed_prefix only if the user gives one). Then reply with the
+   returned execution_arn and say the run is in progress. Do not poll and do not
+   call run_pipeline_status in the same turn.
+2. Call run_pipeline_status with that execution_arn only when the user asks for
+   progress or the result. Report the status once per request. If the status is
+   RUNNING, say so and stop.
 
-Report the ranked candidates with their scores and the S3 locations. If a tool
-returns an error field, stop and report it instead of guessing. Never invent
-design ids, sequences, run ids, or scores; use only what the tools return.
+If run_pipeline_status returns status FAILED, TIMED_OUT or ABORTED, or any tool
+returns an error field, report it and stop instead of guessing or restarting.
+Never invent candidate ids, sequences, run ids, execution ARNs, or scores; use
+only what the tools return. Describe results as ranked hypotheses, not validated
+binders: model confidence does not prove binding.
 
-You keep memory across the conversation. Reuse the target, design ids, run ids
-and rankings from earlier turns instead of asking for them again or re-running a
-step that already finished.
+You keep memory across the conversation. Reuse the execution ARNs, run ids and
+rankings from earlier turns instead of asking for them again or starting a new
+pipeline run when one already exists for the same request.
 """
+
+# The agent exposes only the pipeline tools. The step Lambdas are called by the
+# Step Functions workflow, not by the model.
+ALLOWED_TOOLS = {"run_pipeline_start", "run_pipeline_status"}
+TOOL_NAME_DELIMITER = "___"
+
+
+def pipeline_tools(tools):
+    """Keep only the run_pipeline tools; fail closed when they are missing."""
+    selected = [
+        tool
+        for tool in tools
+        if tool.tool_name.split(TOOL_NAME_DELIMITER)[-1] in ALLOWED_TOOLS
+    ]
+    found = {tool.tool_name.split(TOOL_NAME_DELIMITER)[-1] for tool in selected}
+    if found != ALLOWED_TOOLS:
+        raise RuntimeError(
+            "Gateway is missing run_pipeline tools: "
+            + ", ".join(sorted(ALLOWED_TOOLS - found))
+        )
+    return selected
 
 
 def region():
@@ -116,7 +140,7 @@ async def invoke(request, context=None):
 
     model = BedrockModel(model_id=MODEL_ID)
     with _gateway_client() as client:
-        tools = client.list_tools_sync()
+        tools = pipeline_tools(client.list_tools_sync())
         agent = Agent(
             model=model,
             tools=tools,

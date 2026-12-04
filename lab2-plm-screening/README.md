@@ -42,7 +42,9 @@ starts; the SageMaker model artifact is an empty placeholder tarball.
   Set `WORKSHOP_COMPUTE_MODE=gpu` only in a CustomerProvided account with quota.
 - `lab2-plm-screening-inference.ipynb` loads the selected Lab 1 source, creates
   structure-aware input when backbones exist, ranks the candidates, and writes
-  the handoff files for Lab 3.
+  the handoff files for Lab 3. The final cell does not delete the endpoints by
+  default (`DELETE_ENDPOINTS = False`), because Lab 5 calls them. Set it to
+  `True`, or call `delete_plm_endpoints()`, when the whole workshop is finished.
 
 ## S3 contract
 
