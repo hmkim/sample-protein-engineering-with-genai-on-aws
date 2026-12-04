@@ -1,5 +1,5 @@
 {
-  "Comment": "Protein candidate pipeline: ProGen2 generation, PLM screening, Boltz-2 complex prediction, interface scoring. Input: num_candidates, top_n, optional seed_prefix. Replace the ${...LambdaArn} placeholders with function ARNs before creating the state machine.",
+  "Comment": "Protein candidate pipeline: ProGen2 generation, PLM screening, Boltz-2 complex prediction, interface scoring. Input: num_candidates, top_n, optional seed_prefix. The deployment notebook replaces the Lambda ARN placeholders before creating the state machine.",
   "StartAt": "HasSeedPrefix",
   "TimeoutSeconds": 14400,
   "States": {
