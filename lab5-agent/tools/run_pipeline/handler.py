@@ -72,6 +72,30 @@ def run_pipeline_start(event):
     )
 
 
+def _add_artifact_uris(output):
+    """Add stable S3 locations, including for executions created before ASL v2."""
+    stage_ids = output.get("stage_ids") or {}
+    generate_run_id = stage_ids.get("generate_run_id")
+    predict_run_id = stage_ids.get("predict_run_id")
+    if not generate_run_id or not predict_run_id:
+        return output
+    bucket = common.bucket()
+    artifacts = output.setdefault("artifacts", {})
+    artifacts.setdefault(
+        "top_candidates_uri",
+        f"s3://{bucket}/{common.LAB2_PREFIX}/runs/{generate_run_id}/top_candidates.fasta",
+    )
+    artifacts.setdefault(
+        "screening_scores_uri",
+        f"s3://{bucket}/{common.LAB2_PREFIX}/runs/{generate_run_id}/scores.csv",
+    )
+    artifacts.setdefault(
+        "prediction_results_prefix",
+        f"s3://{bucket}/{common.LAB3_RESULTS_PREFIX}/{predict_run_id}/",
+    )
+    return output
+
+
 def run_pipeline_status(event):
     execution_arn = event.get("execution_arn")
     if not isinstance(execution_arn, str) or not EXECUTION_ARN_PATTERN.fullmatch(execution_arn):
@@ -89,7 +113,8 @@ def run_pipeline_status(event):
     if execution.get("stopDate"):
         result["stopped_at"] = execution["stopDate"].isoformat()
     if status == "SUCCEEDED":
-        result["output"] = json.loads(execution.get("output") or "{}")
+        output = json.loads(execution.get("output") or "{}")
+        result["output"] = _add_artifact_uris(output)
     elif status in ("FAILED", "TIMED_OUT", "ABORTED"):
         result["error"] = execution.get("error") or status
         result["cause"] = execution.get("cause")

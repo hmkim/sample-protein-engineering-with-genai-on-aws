@@ -106,7 +106,7 @@ Batch resources exist.
 
 | Variable | Used by | Example |
 | --- | --- | --- |
-| `BUCKET` | stage tools | `workshop-data-<account_id>` |
+| `BUCKET` | all tool Lambdas | `workshop-data-<account_id>` |
 | `JOB_QUEUE` | generate-candidates | `progen2-cpu-queue` |
 | `JOB_DEFINITION` | generate-candidates | `progen2-cpu-def` |
 | `OUTPUT_PREFIX` | generate-candidates | `lab1-progen/designs` |
