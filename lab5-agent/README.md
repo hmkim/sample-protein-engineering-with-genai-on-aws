@@ -30,6 +30,7 @@ Validate them before an event.
 ```
 lab5-agent/
   setup.sh                     install Node.js 22+, uv, and AgentCore CLI 1.6.0
+  cleanup_project.py           remove runtime grant code before project teardown
   statemachine/
     pipeline.asl.json          Step Functions Standard definition (Lambda ARN placeholders)
   tools/
